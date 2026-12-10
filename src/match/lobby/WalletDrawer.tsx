@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BillingCard, PlusCard, VerifyCard, WalletCard } from '../money';
 import { BrandCardsRow } from '../brandcards';
 import { GiftCardsCard } from '../giftcards';
+import { InviteCard } from '../habits';
 import { naira } from '../credit';
 import { LABEL } from '../styles';
 import type {
@@ -10,6 +11,7 @@ import type {
   MatchBrandOrder,
   MatchGiftCard,
   MatchGiftCards,
+  MatchInvite,
   MatchProfile,
   MatchWallet,
 } from '../matchApi';
@@ -51,6 +53,8 @@ export function WalletDrawer({
   onBrowseBrands,
   onShowBrand,
   onSaveSetting,
+  invite,
+  onNotice,
 }: {
   wallet: MatchWallet;
   profile: MatchProfile;
@@ -69,6 +73,8 @@ export function WalletDrawer({
   onBrowseBrands: () => void;
   onShowBrand: (order: MatchBrandOrder) => void;
   onSaveSetting: (change: { billing?: MatchBilling }) => Promise<boolean>;
+  invite: MatchInvite | null;
+  onNotice: (text: string) => void;
 }) {
   const [view, setView] = useState<View | null>(null);
   const billing = profile.billing ?? 'second';
@@ -166,6 +172,10 @@ export function WalletDrawer({
             ))}
         </ul>
       </section>
+
+      {/* Here rather than on the lobby: it pays out in credit, and the
+          lobby keeps to tonight. */}
+      {invite && <InviteCard invite={invite} onNotice={onNotice} />}
     </div>
   );
 }

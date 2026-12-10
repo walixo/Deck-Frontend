@@ -3,6 +3,7 @@ import { MorphShape } from '@/components/deckgames/MorphShape';
 import { cn } from '@/lib/utils';
 import { naira } from '../credit';
 import { isIOS } from '../device';
+import { RecapCard } from '../habits';
 import { EntryCard, GiftBar, TonightBanner, VerifiedMark } from '../money';
 import { OpenLink } from '../parts';
 import { giftPending, linksFor, other, people, plural, timeOf } from '../util';
@@ -15,8 +16,10 @@ import type {
   MatchGiftCard,
   MatchGiftCards,
   MatchHandles,
+  MatchInvite,
   MatchMatch,
   MatchProfile,
+  MatchRecap,
   MatchWallet,
   Online,
 } from '../matchApi';
@@ -64,6 +67,9 @@ export function Lobby({
   onBrowseBrands,
   onShowBrand,
   onSaveSetting,
+  recap,
+  invite,
+  onNotice,
 }: {
   profile: MatchProfile;
   online: Online | null;
@@ -89,6 +95,9 @@ export function Lobby({
   onBrowseBrands: () => void;
   onShowBrand: (order: MatchBrandOrder) => void;
   onSaveSetting: (change: { billing?: MatchBilling; country?: string }) => Promise<boolean>;
+  recap: MatchRecap | null;
+  invite: MatchInvite | null;
+  onNotice: (text: string) => void;
 }) {
   const [drawer, setDrawer] = useState<'wallet' | 'you' | null>(null);
   const them = other(profile.gender);
@@ -123,6 +132,8 @@ export function Lobby({
         onBrowseBrands={onBrowseBrands}
         onShowBrand={onShowBrand}
         onSaveSetting={onSaveSetting}
+        invite={invite}
+        onNotice={onNotice}
       />
     );
   }
@@ -212,6 +223,10 @@ export function Lobby({
           <TonightBanner night={online?.tonight} />
         </div>
       )}
+
+      {/* The streak is a reason to come back tonight, which is what this
+          screen is for; it hides itself until there is one to show. */}
+      {recap && <RecapCard recap={recap} />}
 
       {matches.length > 0 && (
         <section>

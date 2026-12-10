@@ -47,7 +47,7 @@ export function Register() {
   return (
     <AuthShell
       title="Create your Deck account"
-      subtitle="Launch products, vote on what ships, and build a profile makers recognise."
+      subtitle="One account for Deck Games, Match and Vault — and for anything you build on them."
       footer={
         <>
           Already have an account?{' '}

@@ -48,9 +48,11 @@ export function Login() {
     <AuthShell
       title="Welcome back"
       subtitle={
+        /* `vote` is set by the launch board's vote button, so it is still the
+           right thing to say when it is the thing that sent you here. */
         state.reason === 'vote'
           ? 'Sign in to cast your vote — it takes a second.'
-          : 'Sign in to vote, review, and launch your own products.'
+          : 'One account for Deck Games, Match and Vault.'
       }
       footer={
         <>

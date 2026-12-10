@@ -3,18 +3,22 @@ import { useReducedMotion } from '@/components/deckgames/motion';
 import { cn } from '@/lib/utils';
 
 /**
- * The launch board, built in three dimensions out of glass.
+ * Three panes of glass, stacked in three dimensions.
  *
- * The same picture the flat drawing made — three launches stacked on a board,
- * votes climbing beside them — but as an object: frosted panes floating at
- * different depths with real edges, and solid glass bars standing on a glass
- * floor, all lit from behind by the arcade's warm light. Everything is CSS 3D
- * (`preserve-3d` and perspective), so it renders live, crisp at any size, with
- * no image to download.
+ * Frosted panes floating at different depths with real edges, and solid glass
+ * bars standing on a glass floor, lit from behind by the arcade's warm light.
+ * Everything is CSS 3D (`preserve-3d` and perspective), so it renders live,
+ * crisp at any size, with no image to download.
  *
- * The dark middle pane is smoked glass and sits nearest, as the dark row did in
- * the drawing. The scene leans toward the pointer, and holds still for anyone
- * who has asked for reduced motion. Purely decorative.
+ * It was drawn as the launch board — three launches, votes climbing beside
+ * them — and the shapes outlived the reading. It now stands beside sign-in,
+ * where three panes are three products rather than three launches, which is
+ * why neither the name nor anything in here says launch any more: a name that
+ * no longer matches is the kind of wrongness that still compiles.
+ *
+ * The dark middle pane is smoked glass and sits nearest. The scene leans
+ * toward the pointer, and holds still for anyone who has asked for reduced
+ * motion. Purely decorative.
  */
 
 /* Scene units are px inside a fixed 420×320 stage, scaled to fit by CSS. */
@@ -34,7 +38,7 @@ const FLOOR_Y = 292;
 const BAR_WIDTH = 30;
 const BAR_DEPTH = 30;
 
-export function GlassLaunchBoard({ className }: { className?: string }) {
+export function GlassPanes({ className }: { className?: string }) {
   const reduced = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const [lean, setLean] = useState({ x: 0, y: 0 });
@@ -113,7 +117,7 @@ function Floor() {
   );
 }
 
-/** One launch: a frosted pane with a little thickness behind it. */
+/** One pane: frosted, with a little thickness behind it. */
 function Pane({ top, depth, smoked }: { top: number; depth: number; smoked: boolean }) {
   const face = smoked
     ? 'border-white/25 bg-[rgb(18_10_28/0.55)]'

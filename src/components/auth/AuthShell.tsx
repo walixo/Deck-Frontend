@@ -1,8 +1,17 @@
 import type { ReactNode } from 'react';
-import { GlassLaunchBoard } from '@/components/illustrations/GlassLaunchBoard';
+import { GlassPanes } from '@/components/illustrations/GlassPanes';
 import { Logo } from '@/components/layout/Logo';
 import { Backdrop } from '@/components/ui/Ambient';
 
+/*
+ * Sign-in and sign-up, either side of one illustration.
+ *
+ * The words here have to hold whoever arrives: this page is served on Deck, on
+ * the Games subdomain and from Vault, and it is reached as often by somebody
+ * part-way through a game as by somebody who came to sign up. It used to pitch
+ * the launch board, which was true when the board was the whole product and
+ * has been wrong since it stopped being.
+ */
 interface AuthShellProps {
   title: string;
   subtitle: string;
@@ -41,13 +50,13 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           className="hidden animate-[var(--animate-slide-up)] lg:order-1 lg:block"
           style={{ animationDelay: '120ms' }}
         >
-          <GlassLaunchBoard className="max-w-lg" />
+          <GlassPanes className="max-w-lg" />
           <h2 className="display-tight mt-8 max-w-sm text-3xl text-balance">
-            Ship it, then watch the board.
+            One account, all of Deck.
           </h2>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted text-pretty">
-            Every launch on Deck gets a day on the leaderboard, real votes, and feedback from people
-            who build the same things you do.
+            The same sign-in plays a game on Deck Games, takes a call on Match and holds your gift
+            cards in Vault — and carries your keys and your payouts if you build on any of it.
           </p>
         </div>
       </div>

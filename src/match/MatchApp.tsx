@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MorphShape } from '@/components/deckgames/MorphShape';
 import { RequestError, setStoredToken, getStoredToken } from '@/lib/api';
 import { Wordmark } from '@/components/layout/Wordmark';
@@ -34,20 +34,14 @@ import {
   pendingInviteCode,
   pendingRedeemCode,
 } from './credit';
-import { AgainButton, InviteCard, PromptCard, RecapCard } from './habits';
-import { GiftCardBuySheet, GiftCardShowSheet, GiftCardsCard, RedeemSheet } from './giftcards';
-import { BrandCardShowSheet, BrandCardsRow, BrandCardsSheet } from './brandcards';
+import { AgainButton, PromptCard } from './habits';
+import { GiftCardBuySheet, GiftCardShowSheet, RedeemSheet } from './giftcards';
+import { BrandCardShowSheet, BrandCardsSheet } from './brandcards';
 import {
-  EntryCard,
   GiftBar,
-  PlusCard,
   TonightBanner,
   TopUpSheet,
   VerifiedMark,
-  VerifyCard,
-  WalletCard,
-  BillingCard,
-  CountryCard,
   CountrySelect,
   PayButton,
 } from './money';
@@ -55,23 +49,21 @@ import { guessCountry } from './countries';
 import {
   CARD,
   EYEBROW,
-  FIELD,
   GLOW,
   LABEL,
-  LINK,
   LOVE,
   PILL,
   PRIMARY,
   QUIET,
   SOFT,
 } from './styles';
+import { Lobby } from './lobby/Lobby';
+import { HandleInput, HandlesEditor, OpenLink, PingCard } from './parts';
+import { SITES, giftPending, linksFor, other, people, timeOf } from './util';
 import {
-  isInstalled,
   isIOS,
-  pushSupported,
   subscribeToPings,
   unsubscribeFromPings,
-  useInstallPrompt,
   useWakeLock,
 } from './device';
 import { VoiceCall } from './voiceCall';
@@ -173,19 +165,6 @@ function timeNote(note: { kind: string; by: 'you' | 'them' } | null): string | n
   }
 }
 
-const other = (gender: Gender): Gender => (gender === 'male' ? 'female' : 'male');
-const people = (gender: Gender, count: number) =>
-  `${count} ${gender === 'male' ? (count === 1 ? 'man' : 'men') : count === 1 ? 'woman' : 'women'}`;
-const plural = (gender: Gender) => (gender === 'male' ? 'Men' : 'Women');
-
-/* Times are Lagos times: Match keeps Lagos evening hours. */
-const clock = new Intl.DateTimeFormat('en-NG', {
-  timeZone: 'Africa/Lagos',
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
-const timeOf = (ms: number) => clock.format(ms).toLowerCase().replace(':00', '').replace(/\s/g, '');
 
 /** The header's one word on how Match is right now. */
 function status(online: Online): string {
@@ -1181,11 +1160,6 @@ export function MatchApp({
 
 /* -------------------------------------------------------------- pieces --- */
 
-/** What a gift bar for one call shows of the payment under way. */
-function giftPending(pending: string | null, callId: string): MatchGift | 'other' | null {
-  if (!pending) return null;
-  return pending.startsWith(`gift:${callId}:`) ? (pending.split(':')[2] as MatchGift) : 'other';
-}
 
 /**
  * Messages float at the foot of the screen, over whatever is there, so a tap
@@ -1304,68 +1278,6 @@ function MusicToggle() {
         )}
       </svg>
     </button>
-  );
-}
-
-/**
- * Hours, minutes and seconds until `to`, as three ticking tiles. It keeps its
- * own one-second clock, so nothing else re-renders to drive it; when it
- * reaches zero the line's "open" message takes the lobby over.
- */
-function Countdown({ to }: { to: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    let timer = 0;
-    const tick = () => {
-      setNow(Date.now());
-      timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-    };
-    timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const left = Math.max(0, Math.floor((to - now) / 1000));
-  const units: [string, number][] = [
-    ['hours', Math.floor(left / 3600)],
-    ['minutes', Math.floor((left % 3600) / 60)],
-    ['seconds', left % 60],
-  ];
-  return (
-    <div
-      role="timer"
-      aria-label={`Opens in ${units.map(([name, value]) => `${value} ${name}`).join(', ')}`}
-      className="mt-4 flex items-start justify-center gap-2 min-[400px]:gap-3"
-    >
-      {units.map(([name, value], index) => (
-        <Fragment key={name}>
-          {index > 0 && (
-            <span
-              aria-hidden="true"
-              className="pt-[clamp(0.9rem,4vw,1.35rem)] font-mono text-[clamp(1.75rem,8vw,2.5rem)] font-medium text-white/30"
-            >
-              :
-            </span>
-          )}
-          <div aria-hidden="true" className="flex flex-col items-center">
-            <span
-              className={cn(
-                CARD,
-                'grid w-[clamp(4.75rem,22vw,6.5rem)] place-items-center overflow-hidden rounded-[22px] p-0 py-[clamp(0.6rem,3vw,0.9rem)]',
-              )}
-            >
-              <span
-                key={value}
-                className="animate-[match-tick_380ms_cubic-bezier(0.2,0.9,0.3,1)] font-mono text-[clamp(2.5rem,12vw,3.75rem)] font-medium leading-none tabular-nums tracking-[-0.04em]"
-              >
-                {String(value).padStart(2, '0')}
-              </span>
-            </span>
-            <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">
-              {name}
-            </span>
-          </div>
-        </Fragment>
-      ))}
-    </div>
   );
 }
 
@@ -1538,519 +1450,12 @@ function Setup({ onDone }: { onDone: (profile: MatchProfile) => void }) {
   );
 }
 
-const SITES = {
-  x: { name: 'X', field: 'X username', url: (handle: string) => `https://x.com/${handle}` },
-  instagram: {
-    name: 'Instagram',
-    field: 'Instagram username',
-    url: (handle: string) => `https://www.instagram.com/${handle}/`,
-  },
-} as const;
-type Site = keyof typeof SITES;
 
-/** The usernames someone has, in a fixed order, with where each one lives. */
-const linksFor = (handles: MatchHandles) =>
-  (['x', 'instagram'] as const)
-    .filter((site) => handles[site])
-    .map((site) => ({
-      site,
-      handle: handles[site],
-      href: SITES[site].url(encodeURIComponent(handles[site])),
-    }));
 
-/** One username field: pasted links and a leading @ are tidied as you type. */
-function HandleInput({
-  site,
-  value,
-  onChange,
-}: {
-  site: Site;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <span className={cn('flex items-center', FIELD)}>
-      <span className="w-24 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-white/45">
-        {SITES[site].name}
-      </span>
-      <span className="font-mono text-[16px] text-white/45">@</span>
-      <input
-        value={value}
-        onChange={(event) =>
-          onChange(
-            event.target.value
-              .replace(/^(https?:\/\/)?(www\.)?(x|twitter|instagram)\.com\//i, '')
-              .replace(/^@/, ''),
-          )
-        }
-        placeholder="username"
-        aria-label={SITES[site].field}
-        autoComplete="off"
-        autoCapitalize="none"
-        className="w-full bg-transparent px-2 py-3.5 font-mono text-[16px] outline-none placeholder:text-white/25"
-      />
-    </span>
-  );
-}
 
-function HandlesEditor({
-  value,
-  onSave,
-  cta = 'Save',
-}: {
-  value: MatchHandles;
-  onSave: (handles: MatchHandles) => Promise<boolean>;
-  cta?: string;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setBusy(true);
-        await onSave({ x: draft.x.trim(), instagram: draft.instagram.trim() });
-        setBusy(false);
-      }}
-    >
-      <HandleInput site="x" value={draft.x} onChange={(x) => setDraft({ ...draft, x })} />
-      <HandleInput
-        site="instagram"
-        value={draft.instagram}
-        onChange={(instagram) => setDraft({ ...draft, instagram })}
-      />
-      <button
-        type="submit"
-        disabled={busy || (!draft.x.trim() && !draft.instagram.trim())}
-        className={cn(QUIET, 'w-full py-3')}
-      >
-        {cta}
-      </button>
-    </form>
-  );
-}
 
-function Lobby({
-  profile,
-  online,
-  matches,
-  wallet,
-  pending,
-  onFind,
-  onSaveHandles,
-  onTogglePings,
-  onRequestSection,
-  onSignOut,
-  onTopUp,
-  onBuyPlus,
-  onJoinNight,
-  onGift,
-  onStartVerification,
-  onSubmitVerification,
-  giftCards,
-  onBuyGiftCard,
-  onRedeem,
-  onShowGiftCard,
-  brandCards,
-  onBrowseBrands,
-  onShowBrand,
-  onSaveSetting,
-  recap,
-  invite,
-  onNotice,
-}: {
-  profile: MatchProfile;
-  online: Online | null;
-  matches: MatchMatch[];
-  wallet: MatchWallet | null;
-  pending: string | null;
-  onFind: () => void;
-  onSaveHandles: (handles: MatchHandles) => Promise<boolean>;
-  onTogglePings: () => void;
-  onRequestSection: (note: string) => Promise<boolean>;
-  onSignOut: () => void;
-  onTopUp: (amountMinor: number) => void;
-  onBuyPlus: () => void;
-  onJoinNight: () => void;
-  onGift: (callId: string, gift: MatchGift) => void;
-  onStartVerification: () => Promise<string | null>;
-  onSubmitVerification: (photo: string) => Promise<boolean>;
-  giftCards: MatchGiftCards | null;
-  onBuyGiftCard: () => void;
-  onRedeem: (code: string) => Promise<boolean>;
-  onShowGiftCard: (card: MatchGiftCard) => void;
-  brandCards: MatchBrandCards | null;
-  onBrowseBrands: () => void;
-  onShowBrand: (order: MatchBrandOrder) => void;
-  onSaveSetting: (change: { billing?: MatchBilling; country?: string }) => Promise<boolean>;
-  recap: MatchRecap | null;
-  invite: MatchInvite | null;
-  onNotice: (text: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const them = other(profile.gender);
-  const plus = Boolean(wallet?.plusUntil ?? profile.plusUntil);
-  /* The Match+ hour after closing counts as open, for members. */
-  const late = Boolean(online && !online.hours.open && online.late.open);
-  const open = (online?.hours.open ?? true) || (late && plus);
-  /* A paid themed night: the way in replaces Find until they have joined. */
-  const entry =
-    online?.hours.open && wallet?.tonight?.theme && wallet.tonight.theme.entryMinor > 0
-      ? wallet.tonight
-      : null;
-  const mustJoin = Boolean(entry && !entry.entered);
-  return (
-    <div className="space-y-10">
-      {open ? (
-        <div className="text-center">
-          <p className={EYEBROW}>
-            {late
-              ? `Match+ hour · until ${timeOf(online!.late.closesAt)}`
-              : `Live now${online ? ` · until ${timeOf(online.hours.closesAt)}` : ''}`}
-          </p>
-          <p className="mt-2 text-[clamp(4.5rem,22vw,8rem)] font-semibold leading-none tracking-[-0.06em] tabular-nums">
-            {online?.live
-              ? online.live.total.toLocaleString()
-              : online?.available[them]
-                ? 'Busy'
-                : 'Quiet'}
-          </p>
-          <p className="mx-auto mt-3 max-w-sm text-[15px] leading-relaxed text-white/60">
-            {online?.live ? (
-              <>
-                <b className="font-semibold text-white">{people(them, online.live[them])}</b> you
-                could meet · {people(profile.gender, online.live[profile.gender])}
-              </>
-            ) : online?.available[them] ? (
-              `${plural(them)} are on now. Press Find someone.`
-            ) : (
-              'Quiet right now — nobody on the other side yet. Press Find someone and you’ll be first in line.'
-            )}
-          </p>
-          {!mustJoin && (
-            <button
-              type="button"
-              onClick={onFind}
-              className={cn(PRIMARY, 'mt-9 w-full max-w-xs py-5 text-[13px]')}
-            >
-              Find someone
-            </button>
-          )}
-          {entry && <EntryCard night={entry} onJoin={onJoinNight} pending={pending} />}
-          <TonightBanner
-            night={entry && online?.tonight ? { ...online.tonight, theme: null } : online?.tonight}
-          />
-          <p className="mt-4 text-[13px] text-white/45">
-            A free minute, and one more if you want it. Voice only — leave whenever you like.
-          </p>
-          {isIOS() && (
-            <p className="mx-auto mt-3 max-w-xs text-[12px] text-white/40">
-              On iPhone, keep Match open during a call — locking the screen ends it.
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="text-center">
-          <MorphShape set="love" className="mx-auto -mb-2 aspect-square w-full max-w-[12rem]" />
-          <p className={EYEBROW}>
-            Opens {online ? timeOf(online.hours.opensAt) : '8pm'} · Lagos time
-          </p>
-          {online && <Countdown to={online.hours.opensAt} />}
-          <p className="mt-5 text-[15px] text-white/60">
-            Match is live every night{' '}
-            {online ? `${timeOf(online.hours.opensAt)}–${timeOf(online.hours.closesAt)}` : '8–10pm'}
-            , Lagos time.
-          </p>
-          {late && (
-            <p className="mx-auto mt-3 max-w-xs text-[14px] text-white/70">
-              Match+ members are still talking until {timeOf(online!.late.closesAt)}.
-            </p>
-          )}
-          <TonightBanner night={online?.tonight} />
-        </div>
-      )}
 
-      {recap && <RecapCard recap={recap} />}
 
-      {wallet && (
-        <div className="space-y-4">
-          <WalletCard wallet={wallet} pending={pending} onTopUp={onTopUp} />
-          <PlusCard wallet={wallet} onBuy={onBuyPlus} pending={pending} />
-          <BillingCard
-            billing={profile.billing ?? 'second'}
-            prices={wallet.prices}
-            plus={plus}
-            onChange={(billing) => void onSaveSetting({ billing })}
-          />
-          <VerifyCard
-            wallet={wallet}
-            onStart={onStartVerification}
-            onSubmit={onSubmitVerification}
-          />
-          {giftCards && (
-            <GiftCardsCard
-              data={giftCards}
-              pending={pending}
-              onBuy={onBuyGiftCard}
-              onRedeem={onRedeem}
-              onShow={onShowGiftCard}
-            />
-          )}
-          {brandCards && (
-            <BrandCardsRow data={brandCards} onOpen={onBrowseBrands} onShow={onShowBrand} />
-          )}
-        </div>
-      )}
-
-      {invite && <InviteCard invite={invite} onNotice={onNotice} />}
-
-      <CountryCard
-        key={profile.country}
-        country={profile.country}
-        onSave={(country) => onSaveSetting({ country })}
-      />
-      <PingCard online={online} profile={profile} onToggle={onTogglePings} />
-      <InstallCard />
-
-      <section className={CARD}>
-        <div className="flex items-center justify-between gap-3">
-          <p className={LABEL}>Your X and Instagram</p>
-          <button type="button" onClick={() => setEditing(!editing)} className={LINK}>
-            {editing ? 'Close' : profile.x || profile.instagram ? 'Change' : 'Add'}
-          </button>
-        </div>
-        {editing ? (
-          <div className="mt-3">
-            <HandlesEditor
-              value={{ x: profile.x, instagram: profile.instagram }}
-              onSave={async (handles) => {
-                const saved = await onSaveHandles(handles);
-                if (saved) setEditing(false);
-                return saved;
-              }}
-            />
-          </div>
-        ) : (
-          <div className="mt-2 space-y-1">
-            {linksFor(profile).map((link) => (
-              <p key={link.site} className="font-mono text-[17px]">
-                @{link.handle}{' '}
-                <span className="text-[12px] uppercase tracking-[0.12em] text-white/45">
-                  on {SITES[link.site].name}
-                </span>
-              </p>
-            ))}
-            {!profile.x && !profile.instagram && (
-              <p className="text-[15px] text-white/40">Not added — you’ll need one to share</p>
-            )}
-          </div>
-        )}
-      </section>
-
-      {matches.length > 0 && (
-        <section>
-          <p className={LABEL}>Your matches</p>
-          <ul className={cn(CARD, 'mt-3 divide-y divide-white/10 p-0')}>
-            {matches.map((match) => (
-              <li key={match.callId} className="space-y-2.5 px-5 py-4">
-                {linksFor(match.handles).map((link, index) => (
-                  <div key={link.site} className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-mono text-[16px]">@{link.handle}</span>
-                      {index === 0 && match.verified && <VerifiedMark />}
-                    </span>
-                    <OpenLink href={link.href} site={link.site} />
-                  </div>
-                ))}
-                {wallet && (
-                  <GiftBar
-                    prices={wallet.prices.gift}
-                    gifts={match.gifts}
-                    pending={giftPending(pending, match.callId)}
-                    onSend={(gift) => onGift(match.callId, gift)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <SectionCard profile={profile} onRequest={onRequestSection} />
-
-      <p className="text-center">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="text-[13px] text-white/45 underline underline-offset-4 hover:text-white/70"
-        >
-          Sign out
-        </button>
-      </p>
-    </div>
-  );
-}
-
-/** "Ping me when someone's free" — where this browser can do it. */
-function PingCard({
-  online,
-  profile,
-  onToggle,
-  compact = false,
-}: {
-  online: Online | null;
-  profile: MatchProfile;
-  onToggle: () => void;
-  compact?: boolean;
-}) {
-  if (!online?.pushKey || !pushSupported()) {
-    if (isIOS() && !isInstalled() && online?.pushKey && !compact) {
-      return (
-        <p className="text-center text-[13px] text-white/45">
-          Add Match to your Home Screen to get pings when someone’s free.
-        </p>
-      );
-    }
-    return null;
-  }
-  const them = plural(other(profile.gender)).toLowerCase();
-  return (
-    <section
-      className={cn(
-        CARD,
-        'flex items-center justify-between gap-4',
-        compact && 'mx-auto mt-6 max-w-sm p-4 text-left',
-      )}
-    >
-      <div>
-        <p className="text-[15px] font-medium">Ping me when someone’s free</p>
-        <p className="mt-0.5 text-[13px] text-white/50">
-          A notification when {them} come on — at most once a night.
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={profile.pings}
-        aria-label="Ping me when someone’s free"
-        onClick={onToggle}
-        className={cn(
-          'relative h-8 w-[52px] shrink-0 rounded-full transition-colors',
-          profile.pings ? LOVE : 'bg-white/[0.12]',
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-1 size-6 rounded-full bg-[#f4f2ee] shadow-[0_2px_8px_rgb(0_0_0_/_0.3)] transition-[left]',
-            profile.pings ? 'left-6' : 'left-1',
-          )}
-        />
-      </button>
-    </section>
-  );
-}
-
-/** Install Match to the home screen: the browser's own offer, or iPhone steps. */
-function InstallCard() {
-  const { canInstall, install } = useInstallPrompt();
-  if (isInstalled()) return null;
-  if (canInstall) {
-    return (
-      <section className={cn(CARD, 'flex items-center justify-between gap-4')}>
-        <div>
-          <p className="text-[15px] font-medium">Get Match on your home screen</p>
-          <p className="mt-0.5 text-[13px] text-white/50">
-            Opens like an app, straight to the lobby.
-          </p>
-        </div>
-        <button type="button" onClick={() => void install()} className={cn(QUIET, 'px-5 py-3')}>
-          Install
-        </button>
-      </section>
-    );
-  }
-  if (isIOS()) {
-    return (
-      <section className={CARD}>
-        <p className="text-[15px] font-medium">Get Match on your home screen</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-white/55">
-          In Safari, tap <b className="text-white">Share</b>, then{' '}
-          <b className="text-white">Add to Home Screen</b>.
-        </p>
-      </section>
-    );
-  }
-  return null;
-}
-
-/** The section a person is in, and how to ask for it to be changed. */
-function SectionCard({
-  profile,
-  onRequest,
-}: {
-  profile: MatchProfile;
-  onRequest: (note: string) => Promise<boolean>;
-}) {
-  const [asking, setAsking] = useState(false);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <section className="text-center text-[13px] text-white/45">
-      <p>
-        You’re in the {profile.gender === 'male' ? 'men’s' : 'women’s'} section.{' '}
-        {profile.sectionRequested ? (
-          <span className="text-white/70">Change requested — we’ll switch it if it’s right.</span>
-        ) : (
-          !asking && (
-            <button
-              type="button"
-              onClick={() => setAsking(true)}
-              className="underline underline-offset-4 hover:text-white/70"
-            >
-              Chose wrong? Ask to change
-            </button>
-          )
-        )}
-      </p>
-      {asking && !profile.sectionRequested && (
-        <form
-          className="mx-auto mt-3 max-w-sm space-y-2 text-left"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setBusy(true);
-            if (await onRequest(note.trim())) setAsking(false);
-            setBusy(false);
-          }}
-        >
-          <textarea
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            maxLength={300}
-            rows={2}
-            placeholder="Anything we should know? (optional)"
-            className={cn(
-              FIELD,
-              'w-full px-4 py-3 text-[14px] text-white placeholder:text-white/30',
-            )}
-          />
-          <div className="flex gap-2">
-            <button type="submit" disabled={busy} className={cn(QUIET, 'px-5 py-2.5')}>
-              Send request
-            </button>
-            <button
-              type="button"
-              onClick={() => setAsking(false)}
-              className="px-3 text-[13px] text-white/55 hover:text-white"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
-  );
-}
 
 function Waiting({
   profile,
@@ -2511,24 +1916,6 @@ function ReportSheet({
   );
 }
 
-/** Opens their profile in the X or Instagram app, or the site. */
-function OpenLink({ href, site, solid = false }: { href: string; site: Site; solid?: boolean }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(
-        'inline-block shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold',
-        solid
-          ? 'bg-[#f4f2ee] text-[#0b0a09] hover:bg-white'
-          : 'bg-white/[0.08] text-white/85 hover:bg-white/[0.13] hover:text-white',
-      )}
-    >
-      Open on {SITES[site].name}
-    </a>
-  );
-}
 
 function GoogleG() {
   return (

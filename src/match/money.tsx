@@ -149,15 +149,22 @@ export function WalletCard({
   wallet,
   pending,
   onTopUp,
+  hero = false,
 }: {
   wallet: MatchWallet;
   /** Which payment is under way, if any: `topup:50000`, `plus`, … */
   pending: string | null;
   onTopUp: (amountMinor: number) => void;
+  /**
+   * Top of the wallet drawer rather than one card among many: the balance is
+   * what that screen is about, so it loses the panel around it and roughly
+   * doubles in size. Everything below it is unchanged.
+   */
+  hero?: boolean;
 }) {
   const [history, setHistory] = useState(false);
   return (
-    <section className={CARD}>
+    <section className={hero ? '' : CARD}>
       <div className="flex items-baseline justify-between gap-3">
         <p className={LABEL}>Match credit</p>
         {wallet.ledger.length > 0 && (
@@ -166,10 +173,17 @@ export function WalletCard({
           </button>
         )}
       </div>
-      <p className="mt-1 text-[34px] font-semibold tracking-[-0.04em] tabular-nums">
+      <p
+        className={cn(
+          'mt-1 tabular-nums',
+          hero
+            ? 'text-[clamp(3.25rem,19vw,4.75rem)] font-bold leading-[0.95] tracking-[-0.05em]'
+            : 'text-[34px] font-semibold tracking-[-0.04em]',
+        )}
+      >
         {naira(wallet.creditMinor)}
       </p>
-      <p className="text-[13px] text-white/50">
+      <p className={cn('text-[13px] text-white/50', hero && 'mt-1.5')}>
         For extra time, gifts, themed nights, the Verified badge and Match+.
       </p>
       {wallet.payments ? (

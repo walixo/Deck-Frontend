@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { CountryCard } from '../money';
 import { HandlesEditor, InstallCard, PingCard, SectionCard } from '../parts';
 import { SITES, linksFor } from '../util';
-import { CARD, LABEL, LINK } from '../styles';
+import { CARD, LABEL, LINK, QUIET } from '../styles';
 import type { MatchHandles, MatchProfile, Online } from '../matchApi';
 import { DrawerHeader } from './DrawerHeader';
 
@@ -11,7 +11,7 @@ import { DrawerHeader } from './DrawerHeader';
  * Who you are here, and the handful of things you set once.
  *
  * Socials, country, pings, which side you are on, adding Match to the home
- * screen. All of it was on the lobby, permanently, between the credit balance
+ * screen, and signing out. All of it was on the lobby, permanently, between the credit balance
  * and the gift cards — five cards that most people touch once and never again,
  * sharing a visual register with "Find someone".
  */
@@ -85,18 +85,9 @@ export function YouDrawer({
       <SectionCard profile={profile} onRequest={onRequestSection} />
       <InstallCard />
 
-      <p className="pt-1 text-center">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className={cn(
-            'text-[13px] text-white/45 underline underline-offset-4 transition-colors',
-            'hover:text-white/70',
-          )}
-        >
-          Sign out
-        </button>
-      </p>
+      <button type="button" onClick={onSignOut} className={cn(QUIET, 'w-full')}>
+        Sign out
+      </button>
     </div>
   );
 }

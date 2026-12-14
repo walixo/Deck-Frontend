@@ -270,7 +270,7 @@ export function Lobby({
         )}
         <DoorRow
           name="You"
-          note="Socials, country, pings"
+          note="Socials, country, pings, sign out"
           onOpen={() => setDrawer('you')}
         />
       </div>
@@ -300,7 +300,11 @@ function DoorRow({
         <span className="mt-0.5 block text-[13px] text-white/50">{note}</span>
       </span>
       <span className="flex shrink-0 items-center gap-2.5">
-        {value && <span className="font-mono text-[15px] tabular-nums text-white/85">{value}</span>}
+        {value && (
+          <span className="font-mono text-[26px] font-bold tabular-nums tracking-[-0.03em] text-white">
+            {value}
+          </span>
+        )}
         <span aria-hidden="true" className="text-white/35">
           ›
         </span>

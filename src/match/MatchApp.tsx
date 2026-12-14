@@ -1016,7 +1016,7 @@ export function MatchApp({
   let body: ReactNode = null;
   if (screen === 'loading') body = <Pulse />;
   else if (screen === 'signedOut') body = <SignedOut online={online} gift={Boolean(redeemCode)} />;
-  else if (screen === 'setup') body = <Setup onDone={enter} />;
+  else if (screen === 'setup') body = <Setup onDone={enter} onSignOut={signOut} />;
   else if (screen === 'paused') body = <Paused onSignOut={signOut} />;
   else if (screen === 'lobby' && profile)
     body = (
@@ -1325,7 +1325,13 @@ function SignedOut({ online, gift }: { online: Online | null; gift: boolean }) {
   );
 }
 
-function Setup({ onDone }: { onDone: (profile: MatchProfile) => void }) {
+function Setup({
+  onDone,
+  onSignOut,
+}: {
+  onDone: (profile: MatchProfile) => void;
+  onSignOut: () => void;
+}) {
   const [gender, setGender] = useState<Gender | null>(null);
   const [handles, setHandles] = useState<MatchHandles>({ x: '', instagram: '' });
   const [country, setCountry] = useState(guessCountry);
@@ -1446,6 +1452,17 @@ function Setup({ onDone }: { onDone: (profile: MatchProfile) => void }) {
       <button type="submit" disabled={busy} className={cn(PRIMARY, 'w-full')}>
         {busy ? 'Saving…' : 'Continue'}
       </button>
+      {/* Signed in with the wrong Google account? This is the only way back. */}
+      <p className="-mt-3 text-center text-[13px] text-white/50">
+        Wrong account?{' '}
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="font-medium text-white/80 underline underline-offset-4 hover:text-white"
+        >
+          Sign out
+        </button>
+      </p>
     </form>
   );
 }

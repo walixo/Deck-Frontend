@@ -353,48 +353,57 @@ Replies never carry a rating — a rating applies to the product, not to another
 
 ## Design system
 
-**Neo-Brutalist Pop.** Flat colour, thick ink borders, hard offset shadows. Nothing blurs, nothing
-glows, nothing fades — depth comes from a second solid edge, never from atmosphere.
+**Glass.** Deck uses the same visual style as Match everywhere: full-round pills, a translucent
+veil over blur instead of an opaque fill, hairline edges, a catch-light along the top of a panel,
+and a coloured glow where a shadow would go. Things float rather than slam. The rules a palette
+must meet before anyone edits a component are in [`design/CONTRACT.md`](design/CONTRACT.md).
+Read that first.
 
-- **Palette** — exactly two accents, plus black, white and grey. Cobalt `#2B4BFF` is the primary
-  action and anything interactive; acid `#C6FF3D` is the highlight, the active state and the
-  loudest thing on any screen. Ink `#111111`, bone `#FAF9F5` and grey `#9C9C99` carry everything
-  else. Both accents are fixed — identical in either theme; only the surfaces invert.
-- **No third hue** — destructive actions, errors and invalid fields are expressed by **inversion**
-  (`bg-edge` with `text-canvas`) rather than a warning colour. Because `--edge` and `--canvas` swap
-  between themes, that renders black-on-white in light mode and white-on-black in dark:
-  unmistakable against everything around it, and it costs no extra colour. Applies to the danger
-  button, `ErrorState`, error `InlineAlert`, field error messages, over-limit counters and the
-  remove-image control.
-- **Where the accents go** — acid is reserved for highlight and active state (the hero highlight,
-  selected filters, first place, an active vote), cobalt for primary actions, links, focus and
-  filled rating stars. Grey fills secondary blocks, skeleton loaders and image letterboxing.
-  Large repeating surfaces like the launch wall **cycle** through cobalt → ink → acid → grey by
-  position rather than hashing off the slug: hashing clumps, and three acid panels in a row swamp
-  the page.
-- **Themed surfaces** — `--canvas`, `--surface`, `--surface-2`, `--edge`, `--body-ink` and
-  `--muted-ink` are plain CSS variables redefined under `.dark`, then exposed to Tailwind as
-  `--color-*`. A component writes `border-edge` **once** and it flips automatically — there is no
-  `dark:` twin on every border, background and text colour. Hard shadows reference `var(--edge)`
-  too, so they invert with everything else.
-- **Type** — `Archivo Black` for all display (every `h1`–`h4`, applied in the base layer, set
-  uppercase and tight via `.display-tight`), `Geist` for body copy, `Geist Mono` for labels, chips,
-  counts and metadata. Mono-uppercase labelling is what makes the UI read as machine output rather
-  than marketing copy.
-- **Shadows** — `shadow-hard-sm/hard/lg/xl` are pure offsets with no blur and no alpha. Hover moves
-  a block *toward* its shadow origin and lengthens the shadow; active slams it flat
-  (`translate(3px,3px)` + `shadow-none`), so a press feels physical.
-- **Motion** — fast and mechanical: 120ms on interaction, `--ease-snap` for movement and
-  `--ease-kick` for anything that should overshoot. `slam` and `slide-up` handle entrances, `stamp`
-  fires on upvote, and `jitter` uses `steps(1)` so it snaps between positions instead of easing.
-- **Textures** — `bg-gridlines`, `bg-halftone` and `bg-stripes` at low opacity, composed through
-  `<Backdrop>` (pattern + optional rotated colour blocks) and `<PageBanner>` (halftone + a cobalt
-  rule) from `components/ui/Ambient.tsx`. Both are `aria-hidden` and non-interactive.
-- **Illustrations** — chunky flat vector in `components/illustrations/`: thick ink outlines, two or
-  three solid brand fills, zero gradients. Outlines use `var(--edge)` so they invert with the
-  theme. Each scene carries one small looping animation — the empty deck kicks, the magnifier
-  jitters, the comment cursor blinks — and all of it stops under `prefers-reduced-motion`.
-  `CategoryIcon.tsx` holds one line icon per category at 2.25px stroke.
+- **One source of colour.** [`design/tokens.json`](design/tokens.json) is the only file that holds
+  a hex. `npm run tokens` regenerates everything that reads it: Tailwind's theme
+  (`src/styles/tokens.generated.css`), the share card, the embeddable badge (written into the
+  backend as `palette.generated.ts`) and the handbook's print styles. `npm run check:contrast`
+  checks every pair against both canvases and fails the run on a miss.
+- **Named by role, never by hue.** `pop` is the bright accent, `deep` the dark block, `on-pop` and
+  `on-deep` their text, `accent` the themed mark for links and focus. The active palette is
+  **Morph Indigo**: `pop` `#4F5FF0`, `deep` `#11142E`, taken from the blue end of the MorphShape
+  sweep. Other palettes stay in the file, and `/styleguide` can swap between them live.
+- **Neutral content, coloured chrome.** Anything a product's logo sits on or beside (launch cards,
+  merch cards, monograms, wall panels) is greyscale. Accents go only on buttons, active states,
+  the vote control, focus rings and eyebrows, and one accent per screen marks the action to press.
+  Selected filters and tabs are ink pills, not accent pills.
+- **Status has three colours.** `success` `#2F9E44`, `danger` `#C92A2A` and `warning` `#FCC419`
+  only ever mean a state, always come with a word, and are never used as decoration. Errors are a
+  soft red edge plus a line of red text, not an inverted block.
+- **Themed surfaces.** `--canvas`, `--surface`, `--surface-2`, `--edge`, `--line`, `--body-ink`
+  and `--muted-ink` are redefined under `.dark` and exposed to Tailwind as `--color-*`, so a
+  component writes `border-line` once and it flips on its own. Light is near-black ink on white;
+  dark is `#0A0A0A` with warm off-white ink.
+- **Buttons live in three utilities** in `src/index.css`: `glass-primary` (the accent pill with a
+  `--pop` glow, for the one action to press), `glass-secondary` (the quiet translucent pill) and
+  `glass-ink` (the strong neutral). Every veil, edge and sheen is `color-mix`ed from `--body-ink`
+  or `--canvas` rather than hardcoded white, so the same rule reads on paper and on ink. Changing
+  the site's look is a change to these three rules, not to every button.
+- **Type** is Geist for headings (tight tracking, mixed case) and body copy, and Geist Mono for
+  labels, buttons, chips, counts and metadata: anything that reads as a machine value.
+  Headings resolve through `--font-display`, so `/styleguide` can preview another face by setting
+  one attribute on `<html>`.
+- **Shadows** are soft: a hairline of contact and a long, faint falloff. The token names
+  (`shadow-hard-sm/hard/lg/xl`) are kept from the old brutalist style, so every component asking
+  for "a shadow" changed together. The primary action gets a coloured glow instead.
+- **Motion floats.** A button rises 2px under the pointer while its glow spreads, then settles and
+  shrinks slightly on press. `--ease-snap` and `--ease-kick` are the same glide curve now.
+  Headlines rise word by word out of their own clipped box. Everything holds still under
+  `prefers-reduced-motion`.
+- **Retired:** the halftone, grid-line and stripe textures. `bg-halftone`, `bg-gridlines` and
+  `bg-stripes` still exist but render nothing, so old call sites go quiet without being hunted
+  down.
+- **Illustrations** are CSS 3D rather than flat vector: `GlassPanes.tsx` is three frosted panes
+  at different depths that lean toward the pointer. `CategoryIcon.tsx` holds one line icon per
+  category.
+- **Match** is the one product with its own palette: dark only, with a pink-to-violet "love"
+  gradient for its primary action (`src/match/styles.ts`). The rest of Deck borrowed its shape
+  language from Match, not its colours.
 
 Dark mode is class-based (`.dark` on `<html>`), set before first paint by an inline script in
 `index.html` so there is no light flash. It follows the OS until the visitor picks a side, then

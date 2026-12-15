@@ -15,7 +15,7 @@ import type {
   MatchProfile,
   MatchWallet,
 } from '../matchApi';
-import { MorphShape, type MorphIcon } from '@/components/deckgames/MorphShape';
+import { PuffyIcon, type PuffyKind } from '../PuffyIcon';
 import { DrawerHeader } from './DrawerHeader';
 
 /**
@@ -82,7 +82,7 @@ export function WalletDrawer({
 
   const rows: {
     id: View;
-    icon: MorphIcon;
+    icon: PuffyKind;
     name: string;
     note: string;
     value: string;
@@ -90,7 +90,7 @@ export function WalletDrawer({
   }[] = [
     {
       id: 'plus',
-      icon: 'plus',
+      icon: 'heart',
       name: 'Match+',
       note: 'Unlimited extra time, an hour more, live pings',
       value: plus ? 'Active' : naira(wallet.prices.plus),
@@ -106,15 +106,15 @@ export function WalletDrawer({
     },
     {
       id: 'badge',
-      icon: 'check',
+      icon: 'seal',
       name: 'Verified badge',
       note: 'One selfie, checked by a person, then deleted',
-      value: wallet.verified ? 'Active' : naira(wallet.prices.badge),
+      value: wallet.verified ? 'Active' : wallet.prices.badge ? naira(wallet.prices.badge) : 'Free',
       show: true,
     },
     {
       id: 'giftcards',
-      icon: 'card',
+      icon: 'gift',
       name: 'Gift cards',
       note: 'Credit or Match+, sent to someone',
       value: giftCards?.cards.length ? `${giftCards.cards.length} yours` : 'Buy one',
@@ -122,7 +122,7 @@ export function WalletDrawer({
     },
     {
       id: 'brands',
-      icon: 'box',
+      icon: 'card',
       name: 'Brand cards',
       note: 'Chowdeck, Jumia and the rest, bought with credit',
       value: 'Browse',
@@ -200,7 +200,7 @@ function SpendRow({
   value,
   onOpen,
 }: {
-  icon: MorphIcon;
+  icon: PuffyKind;
   name: string;
   note: string;
   value: string;
@@ -214,7 +214,7 @@ function SpendRow({
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.04]"
       >
         <span className="flex min-w-0 items-center gap-3">
-          <MorphShape icon={icon} className="size-9 shrink-0" />
+          <PuffyIcon kind={icon} className="size-11 shrink-0" />
           <span className="min-w-0">
             <span className="block text-[15px] font-medium">{name}</span>
             <span className="mt-0.5 block text-[12.5px] leading-snug text-white/50">{note}</span>

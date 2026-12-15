@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CountryCard } from '../money';
-import { HandlesEditor, InstallCard, PingCard, SectionCard } from '../parts';
+import { AboutCard, HandlesEditor, InstallCard, PingCard, SectionCard } from '../parts';
 import { SITES, linksFor } from '../util';
 import { CARD, LABEL, LINK, QUIET } from '../styles';
-import type { MatchHandles, MatchProfile, Online } from '../matchApi';
+import type { MatchHandles, MatchProfile, MatchSettingChange, Online } from '../matchApi';
 import { DrawerHeader } from './DrawerHeader';
 
 /**
  * Who you are here, and the handful of things you set once.
  *
- * Socials, country, pings, which side you are on, adding Match to the home
+ * Age, city and bio, socials, country, pings, which side you are on, adding Match to the home
  * screen, and signing out. All of it was on the lobby, permanently, between the credit balance
  * and the gift cards — five cards that most people touch once and never again,
  * sharing a visual register with "Find someone".
@@ -31,7 +31,7 @@ export function YouDrawer({
   onSaveHandles: (handles: MatchHandles) => Promise<boolean>;
   onTogglePings: () => void;
   onRequestSection: (note: string) => Promise<boolean>;
-  onSaveSetting: (change: { country?: string }) => Promise<boolean>;
+  onSaveSetting: (change: MatchSettingChange) => Promise<boolean>;
   onSignOut: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -40,6 +40,8 @@ export function YouDrawer({
   return (
     <div className="space-y-5">
       <DrawerHeader title="You" onBack={onBack} />
+
+      <AboutCard profile={profile} onSave={onSaveSetting} />
 
       <section className={CARD}>
         <div className="flex items-center justify-between gap-3">

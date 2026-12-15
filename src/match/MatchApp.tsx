@@ -22,6 +22,8 @@ import {
   type MatchMatch,
   type MatchWallet,
   type MatchProfile,
+  type MatchAbout,
+  type MatchSettingChange,
   type Online,
 } from './matchApi';
 import { setMusicMuted, useMusic, useMusicMuted } from './music';
@@ -46,26 +48,11 @@ import {
   PayButton,
 } from './money';
 import { guessCountry } from './countries';
-import {
-  CARD,
-  EYEBROW,
-  GLOW,
-  LABEL,
-  LOVE,
-  PILL,
-  PRIMARY,
-  QUIET,
-  SOFT,
-} from './styles';
+import { CARD, EYEBROW, GLOW, LABEL, LOVE, PILL, PRIMARY, QUIET, SOFT } from './styles';
 import { Lobby } from './lobby/Lobby';
-import { HandleInput, HandlesEditor, OpenLink, PingCard } from './parts';
-import { SITES, giftPending, linksFor, other, people, timeOf } from './util';
-import {
-  isIOS,
-  subscribeToPings,
-  unsubscribeFromPings,
-  useWakeLock,
-} from './device';
+import { AboutFields, HandleInput, HandlesEditor, OpenLink, PingCard } from './parts';
+import { SITES, aboutProblem, giftPending, linksFor, other, people, timeOf } from './util';
+import { isIOS, subscribeToPings, unsubscribeFromPings, useWakeLock } from './device';
 import { VoiceCall } from './voiceCall';
 import { VoiceOrb } from './VoiceOrb';
 
@@ -82,7 +69,7 @@ import { VoiceOrb } from './VoiceOrb';
  * server decides matches and keeps the clock; this page asks for the
  * microphone, runs the call (`voiceCall.ts`) and shows where things stand.
  *
- * Match is open 8pm to 10pm, Lagos time. Until enough people are on, it says
+ * Match is open 8pm to 11pm, Lagos time. Until enough people are on, it says
  * "busy" or "quiet" rather than showing a small number, and anyone can ask to
  * be pinged (browser push) when someone on the other side arrives.
  */
@@ -164,7 +151,6 @@ function timeNote(note: { kind: string; by: 'you' | 'them' } | null): string | n
       return null;
   }
 }
-
 
 /** The header's one word on how Match is right now. */
 function status(online: Online): string {
@@ -969,7 +955,7 @@ export function MatchApp({
   };
 
   /** Billing for extra time, or country: saved on the profile. */
-  const saveSetting = async (change: { billing?: MatchBilling; country?: string }) => {
+  const saveSetting = async (change: MatchSettingChange) => {
     try {
       setProfile(await matchApi.updateMe(change));
       return true;
@@ -1160,7 +1146,6 @@ export function MatchApp({
 
 /* -------------------------------------------------------------- pieces --- */
 
-
 /**
  * Messages float at the foot of the screen, over whatever is there, so a tap
  * low in the lobby still shows its result. Each one goes after a few seconds.
@@ -1319,7 +1304,7 @@ function SignedOut({ online, gift }: { online: Online | null; gift: boolean }) {
           ? `Live every night ${timeOf(online.hours.opensAt)}–${timeOf(online.hours.closesAt)} · Lagos time`
           : online?.live
             ? `${people('male', online.live.male)} · ${people('female', online.live.female)} online`
-            : 'Live now · every night 8–10pm'}
+            : 'Live now · every night 8–11pm'}
       </p>
     </div>
   );
@@ -1335,6 +1320,7 @@ function Setup({
   const [gender, setGender] = useState<Gender | null>(null);
   const [handles, setHandles] = useState<MatchHandles>({ x: '', instagram: '' });
   const [country, setCountry] = useState(guessCountry);
+  const [about, setAbout] = useState<MatchAbout>({ age: '', city: '', bio: '' });
   const [adult, setAdult] = useState(false);
   /* A friend's invite link, opened before signing in. */
   const [invite] = useState(pendingInviteCode);
@@ -1346,6 +1332,8 @@ function Setup({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!gender) return setProblem('Choose whether you are a man or a woman.');
+        const wrong = aboutProblem(about);
+        if (wrong) return setProblem(wrong);
         if (!adult) return setProblem('Match is for people 18 and over.');
         setBusy(true);
         try {
@@ -1355,6 +1343,9 @@ function Setup({
               x: handles.x.trim(),
               instagram: handles.instagram.trim(),
               country,
+              age: Number(about.age),
+              city: about.city.trim(),
+              bio: about.bio.trim(),
               adult: true,
               invite: invite || undefined,
             }),
@@ -1363,7 +1354,12 @@ function Setup({
         } catch (error) {
           setProblem(
             error instanceof RequestError
-              ? (error.fieldError('x') ?? error.fieldError('instagram') ?? error.message)
+              ? (error.fieldError('age') ??
+                  error.fieldError('city') ??
+                  error.fieldError('bio') ??
+                  error.fieldError('x') ??
+                  error.fieldError('instagram') ??
+                  error.message)
               : 'Something went wrong.',
           );
           setBusy(false);
@@ -1424,6 +1420,17 @@ function Setup({
       </div>
       <div>
         <p className="text-[14px] font-medium">
+          About you
+          <span className="ml-2 text-[12px] font-normal text-white/45">
+            your age, your city and a line about you
+          </span>
+        </p>
+        <div className="mt-2">
+          <AboutFields value={about} onChange={setAbout} />
+        </div>
+      </div>
+      <div>
+        <p className="text-[14px] font-medium">
           Your X and Instagram
           <span className="ml-2 text-[12px] font-normal text-white/45">
             optional — one is needed to share
@@ -1466,13 +1473,6 @@ function Setup({
     </form>
   );
 }
-
-
-
-
-
-
-
 
 function Waiting({
   profile,
@@ -1932,7 +1932,6 @@ function ReportSheet({
     </div>
   );
 }
-
 
 function GoogleG() {
   return (

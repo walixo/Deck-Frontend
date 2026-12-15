@@ -37,7 +37,7 @@ export function ProductsHome() {
     <>
       <FrontHero
         tall
-        pill={{ label: 'Match is live every night · 8–10pm Lagos', href: match }}
+        pill={{ label: 'Match is live every night · 8–11pm Lagos', href: match }}
         title="Play, talk,"
         fade="and send."
         body="Three products, one account. Match puts two strangers on a two-minute voice call. Deck Games puts games made across Africa a tap away. Vault lets any business sell a gift card — and anyone buy one and send it."
@@ -76,7 +76,7 @@ function Thread({ games, match, vault }: { games: string; match: string; vault: 
     {
       verb: 'Talk',
       name: 'Match',
-      body: 'Two strangers, two minutes, voice only. Every night, 8–10pm Lagos.',
+      body: 'Two strangers, two minutes, voice only. Every night, 8–11pm Lagos.',
       href: match,
     },
     {
@@ -237,7 +237,7 @@ function ProductTrio({ games, match, vault }: { games: string; match: string; va
 function MatchPanel({ href }: { href: string }) {
   const points = [
     ['No photos, no profiles', 'Just a voice. You hear each other before anything else.'],
-    ['Every night, 8–10pm', 'Lagos time. Men meet women, women meet men.'],
+    ['Every night, 8–11pm', 'Lagos time. Men meet women, women meet men.'],
     ['Liked them? Swap socials', 'Your X or Instagram — revealed only if you both tap.'],
   ];
   return (

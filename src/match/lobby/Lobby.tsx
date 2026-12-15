@@ -9,7 +9,6 @@ import { OpenLink } from '../parts';
 import { giftPending, linksFor, other, people, plural, timeOf } from '../util';
 import { CARD, EYEBROW, LABEL, PRIMARY } from '../styles';
 import type {
-  MatchBilling,
   MatchBrandCards,
   MatchBrandOrder,
   MatchGift,
@@ -20,6 +19,7 @@ import type {
   MatchMatch,
   MatchProfile,
   MatchRecap,
+  MatchSettingChange,
   MatchWallet,
   Online,
 } from '../matchApi';
@@ -94,7 +94,7 @@ export function Lobby({
   brandCards: MatchBrandCards | null;
   onBrowseBrands: () => void;
   onShowBrand: (order: MatchBrandOrder) => void;
-  onSaveSetting: (change: { billing?: MatchBilling; country?: string }) => Promise<boolean>;
+  onSaveSetting: (change: MatchSettingChange) => Promise<boolean>;
   recap: MatchRecap | null;
   invite: MatchInvite | null;
   onNotice: (text: string) => void;
@@ -212,7 +212,7 @@ export function Lobby({
           {online && <Countdown to={online.hours.opensAt} />}
           <p className="mt-6 text-[15px] text-white/60">
             Match is live every night{' '}
-            {online ? `${timeOf(online.hours.opensAt)}–${timeOf(online.hours.closesAt)}` : '8–10pm'}
+            {online ? `${timeOf(online.hours.opensAt)}–${timeOf(online.hours.closesAt)}` : '8–11pm'}
             , Lagos time.
           </p>
           {late && (
@@ -270,7 +270,7 @@ export function Lobby({
         )}
         <DoorRow
           name="You"
-          note="Socials, country, pings, sign out"
+          note="About you, socials, country, sign out"
           onOpen={() => setDrawer('you')}
         />
       </div>

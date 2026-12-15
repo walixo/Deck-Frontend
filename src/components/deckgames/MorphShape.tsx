@@ -480,10 +480,15 @@ export function MorphShape({
     const uRes = gl.getUniformLocation(program, 'uRes');
     const uTime = gl.getUniformLocation(program, 'uTime');
 
-    /* Capped at 1.5x: past that the shader costs four times as much for an
-       edge the eye cannot tell apart. */
+    /* A hero is capped at 1.5x: past that the shader costs four times as much
+       for an edge the eye cannot tell apart at that size. An icon is not —
+       stretched from 1.5x to a 2x screen, a shape thirty pixels across goes
+       visibly soft, and drawing it in full costs next to nothing. Icons also
+       draw at least 2x on a 1x screen, so the browser's downscale smooths the
+       outline rather than leaving it stepped. */
     const resize = () => {
-      const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ratio = window.devicePixelRatio || 1;
+      const scale = icon ? Math.min(Math.max(ratio, 2), 3) : Math.min(ratio, 1.5);
       canvas.width = Math.round(canvas.clientWidth * scale);
       canvas.height = Math.round(canvas.clientHeight * scale);
       gl.viewport(0, 0, canvas.width, canvas.height);

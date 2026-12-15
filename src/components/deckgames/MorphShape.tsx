@@ -62,6 +62,16 @@ float sdArc(vec2 p, vec2 c, float r, float mid, float span) {
   return min(length(q - e), length(q - vec2(e.x, -e.y)));
 }
 
+/* A smooth union, and a box with rounded edges: shared by every set. */
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+float sdRoundBox(vec3 p, vec3 b, float r) {
+  vec3 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+}
+
 /* A flat stroke drawing given depth and a soft rounded edge. */
 float extrude(vec3 p, float d) {
   vec2 w = vec2(d - 0.075, abs(p.z) - 0.13);
@@ -152,42 +162,8 @@ void main() {
 }
 `;
 
-/**
- * The sequences a MorphShape can run. `money` (cube, pyramid, naira, dollar)
- * stands beside the developers' hero; `love` (heart, linked rings, a speech
- * bubble) belongs to Match; `gift` (a gift card, a wrapped box, a Christmas
- * tree) belongs to Vault.
- */
-export type MorphSet = 'money' | 'love' | 'gift';
-
-/**
- * Each set brings its own shapes, its own five-colour light, and the gradient
- * that stands in for it where WebGL is unavailable — so the fallback is the
- * set's own colours rather than one set's colours under every shape.
- */
-const SETS: Record<MorphSet, { shape: string; palette: string; fallback: string }> = {
-  money: {
-    shape: `/* Cube, pyramid, naira, dollar, cube: a hold on each and a second to become
-   the next. The solids are measured in the spinning frame, the signs in the
-   swaying one. */
-float shape(vec3 spun, vec3 swayed) {
-  float c = mod(uTime, 12.0);
-  float d = mix(sdBox(spun), sdPyramid(spun + vec3(0.0, 0.43, 0.0)), smoothstep(2.0, 3.0, c));
-  d = mix(d, sdNaira(swayed / 0.9) * 0.9, smoothstep(5.0, 6.0, c));
-  d = mix(d, sdDollar(swayed / 0.9) * 0.9, smoothstep(8.0, 9.0, c));
-  return mix(d, sdBox(spun), smoothstep(11.0, 12.0, c));
-}
-`,
-    /* Blue, violet, pink, ember, amber. */
-    palette: `  vec3 c0 = vec3(0.34, 0.42, 0.97);
-  vec3 c1 = vec3(0.64, 0.40, 0.94);
-  vec3 c2 = vec3(0.94, 0.32, 0.56);
-  vec3 c3 = vec3(0.99, 0.45, 0.28);
-  vec3 c4 = vec3(0.99, 0.70, 0.36);`,
-    fallback: '#5769f7,#a366f0,#f0528f,#fc7347,#fcb35c,#5769f7',
-  },
-  love: {
-    shape: `/* A puffed heart, point down: Inigo Quilez's 2D heart, given depth and rounded. */
+/* The heart, the linked rings and the speech bubble: Match's shapes. */
+const LOVE_PARTS = `/* A puffed heart, point down: Inigo Quilez's 2D heart, given depth and rounded. */
 float dot2(vec2 v) { return dot(v, v); }
 float sdHeart2(vec2 p) {
   p.x = abs(p.x);
@@ -208,14 +184,6 @@ float sdRings(vec3 p) {
 }
 
 /* A speech bubble with a tail and three dots pressed into its face: voices. */
-float smin(float a, float b, float k) {
-  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-  return mix(b, a, h) - k * h * (1.0 - h);
-}
-float sdRoundBox(vec3 p, vec3 b, float r) {
-  vec3 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
-}
 /* Inigo Quilez's exact distance to a triangle. */
 float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
   vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
@@ -239,35 +207,11 @@ float sdBubble(vec3 p) {
   }
   return d;
 }
+`;
 
-/* Heart, rings, bubble, heart: a hold on each and a second to become the next.
-   The rings spin; the heart and the bubble only sway, face on. */
-float shape(vec3 spun, vec3 swayed) {
-  float c = mod(uTime, 12.0);
-  float d = mix(sdHeart(swayed), sdRings(spun), smoothstep(3.0, 4.0, c));
-  d = mix(d, sdBubble(swayed), smoothstep(7.0, 8.0, c));
-  return mix(d, sdHeart(swayed), smoothstep(11.0, 12.0, c));
-}
-`,
-    /* Rose, coral, peach, orchid, violet. */
-    palette: `  vec3 c0 = vec3(0.98, 0.36, 0.55);
-  vec3 c1 = vec3(0.99, 0.48, 0.42);
-  vec3 c2 = vec3(0.99, 0.66, 0.52);
-  vec3 c3 = vec3(0.88, 0.40, 0.78);
-  vec3 c4 = vec3(0.62, 0.42, 0.96);`,
-    fallback: '#fa5c8c,#fc7a6b,#fca885,#e166c7,#9e6bf5,#fa5c8c',
-  },
-  gift: {
-    shape: `/* A gift card, a wrapped box and a Christmas tree, all built from rounded
+/* The gift card, the wrapped box and the tree: Vault's shapes. */
+const GIFT_PARTS = `/* A gift card, a wrapped box and a Christmas tree, all built from rounded
    solids so that one can become the next without a crease anywhere. */
-float smin(float a, float b, float k) {
-  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-  return mix(b, a, h) - k * h * (1.0 - h);
-}
-float sdRoundBox(vec3 p, vec3 b, float r) {
-  vec3 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
-}
 /* A ring lying in the xz plane, tube radius t.y. */
 float sdTorus(vec3 p, vec2 t) {
   return length(vec2(length(p.xz) - t.x, p.y)) - t.y;
@@ -344,7 +288,63 @@ float sdTree(vec3 p) {
   d = min(d, length(p - vec3(-0.24, -0.14, 0.16)) - 0.075);
   return min(d, sdStar(p - vec3(0.0, 0.78, 0.0)));
 }
+`;
 
+/**
+ * The sequences a MorphShape can run. `money` (cube, pyramid, naira, dollar)
+ * stands beside the developers' hero; `love` (heart, linked rings, a speech
+ * bubble) belongs to Match; `gift` (a gift card, a wrapped box, a Christmas
+ * tree) belongs to Vault.
+ */
+export type MorphSet = 'money' | 'love' | 'gift';
+
+/**
+ * Each set brings its own shapes, its own five-colour light, and the gradient
+ * that stands in for it where WebGL is unavailable — so the fallback is the
+ * set's own colours rather than one set's colours under every shape.
+ */
+const SETS: Record<MorphSet, { shape: string; palette: string; fallback: string }> = {
+  money: {
+    shape: `/* Cube, pyramid, naira, dollar, cube: a hold on each and a second to become
+   the next. The solids are measured in the spinning frame, the signs in the
+   swaying one. */
+float shape(vec3 spun, vec3 swayed) {
+  float c = mod(uTime, 12.0);
+  float d = mix(sdBox(spun), sdPyramid(spun + vec3(0.0, 0.43, 0.0)), smoothstep(2.0, 3.0, c));
+  d = mix(d, sdNaira(swayed / 0.9) * 0.9, smoothstep(5.0, 6.0, c));
+  d = mix(d, sdDollar(swayed / 0.9) * 0.9, smoothstep(8.0, 9.0, c));
+  return mix(d, sdBox(spun), smoothstep(11.0, 12.0, c));
+}
+`,
+    /* Blue, violet, pink, ember, amber. */
+    palette: `  vec3 c0 = vec3(0.34, 0.42, 0.97);
+  vec3 c1 = vec3(0.64, 0.40, 0.94);
+  vec3 c2 = vec3(0.94, 0.32, 0.56);
+  vec3 c3 = vec3(0.99, 0.45, 0.28);
+  vec3 c4 = vec3(0.99, 0.70, 0.36);`,
+    fallback: '#5769f7,#a366f0,#f0528f,#fc7347,#fcb35c,#5769f7',
+  },
+  love: {
+    shape: `${LOVE_PARTS}
+/* Heart, rings, bubble, heart: a hold on each and a second to become the next.
+   The rings spin; the heart and the bubble only sway, face on. */
+float shape(vec3 spun, vec3 swayed) {
+  float c = mod(uTime, 12.0);
+  float d = mix(sdHeart(swayed), sdRings(spun), smoothstep(3.0, 4.0, c));
+  d = mix(d, sdBubble(swayed), smoothstep(7.0, 8.0, c));
+  return mix(d, sdHeart(swayed), smoothstep(11.0, 12.0, c));
+}
+`,
+    /* Rose, coral, peach, orchid, violet. */
+    palette: `  vec3 c0 = vec3(0.98, 0.36, 0.55);
+  vec3 c1 = vec3(0.99, 0.48, 0.42);
+  vec3 c2 = vec3(0.99, 0.66, 0.52);
+  vec3 c3 = vec3(0.88, 0.40, 0.78);
+  vec3 c4 = vec3(0.62, 0.42, 0.96);`,
+    fallback: '#fa5c8c,#fc7a6b,#fca885,#e166c7,#9e6bf5,#fa5c8c',
+  },
+  gift: {
+    shape: `${GIFT_PARTS}
 /* Card, box, tree, card: a hold on each and a second to become the next.
    The box is the only solid that turns right round. The card would vanish edge
    on and the tree would end up on its side, so both of those only sway.
@@ -368,6 +368,60 @@ float shape(vec3 spun, vec3 swayed) {
   },
 };
 
+/**
+ * Single shapes, for a MorphShape used as an icon beside a title. Each holds
+ * one shape rather than running a sequence: at icon size five rows all
+ * becoming the same heart in step would read as one icon repeated, not five.
+ * They wear Match's light, since that is where they are used.
+ *
+ * The check and the plus are new; the rest are the sets' own shapes.
+ */
+export type MorphIcon = 'plus' | 'clock' | 'check' | 'card' | 'box';
+
+const ICON_PARTS = `${LOVE_PARTS}
+${GIFT_PARTS}
+/* A stroke drawing given depth, thicker than the money signs' so it survives
+   being drawn thirty pixels across. */
+float thick(vec3 p, float d, float r) {
+  vec2 w = vec2(d - r, abs(p.z) - 0.12);
+  return min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - 0.06;
+}
+float sdPlus(vec3 p) {
+  return smin(
+    sdRoundBox(p, vec3(0.72, 0.22, 0.2), 0.14),
+    sdRoundBox(p, vec3(0.22, 0.72, 0.2), 0.14),
+    0.08
+  );
+}
+float sdCheck(vec3 p) {
+  vec2 q = p.xy + vec2(0.06, 0.08);
+  float d = min(sdSegment(q, vec2(-0.6, 0.02), vec2(-0.18, -0.42)),
+                sdSegment(q, vec2(-0.18, -0.42), vec2(0.62, 0.44)));
+  return thick(p, d, 0.13);
+}
+/* A ring for the face, two hands and a hub. */
+float sdClock(vec3 p) {
+  float rim = length(vec2(length(p.xy) - 0.66, p.z)) - 0.12;
+  float hands = min(sdSegment(p.xy, vec2(0.0), vec2(0.0, 0.42)),
+                    sdSegment(p.xy, vec2(0.0), vec2(0.3, -0.12)));
+  return min(rim, thick(p, hands, 0.05));
+}
+`;
+
+const ICONS: Record<MorphIcon, string> = {
+  plus: 'return sdPlus(swayed);',
+  clock: 'return sdClock(swayed);',
+  check: 'return sdCheck(swayed);',
+  card: 'return sdGiftCard(swayed / 0.88) * 0.88;',
+  box: 'return sdGiftBox(spun / 0.8) * 0.8;',
+};
+
+const iconFragment = (icon: MorphIcon) =>
+  TEMPLATE.replace(
+    '__SHAPE__',
+    `${ICON_PARTS}\nfloat shape(vec3 spun, vec3 swayed) { ${ICONS[icon]} }\n`,
+  ).replace('__PALETTE__', SETS.love.palette);
+
 const fragment = (set: MorphSet) =>
   TEMPLATE.replace('__SHAPE__', SETS[set].shape).replace('__PALETTE__', SETS[set].palette);
 
@@ -379,7 +433,16 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
-export function MorphShape({ className, set = 'money' }: { className?: string; set?: MorphSet }) {
+export function MorphShape({
+  className,
+  set = 'money',
+  icon,
+}: {
+  className?: string;
+  set?: MorphSet;
+  /** One shape held, in Match's light, instead of the set's sequence. */
+  icon?: MorphIcon;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -393,7 +456,7 @@ export function MorphShape({ className, set = 'money' }: { className?: string; s
     }
 
     const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
-    const fs = compile(gl, gl.FRAGMENT_SHADER, fragment(set));
+    const fs = compile(gl, gl.FRAGMENT_SHADER, icon ? iconFragment(icon) : fragment(set));
     const program = gl.createProgram();
     if (!vs || !fs || !program) {
       setFailed(true);
@@ -465,14 +528,16 @@ export function MorphShape({ className, set = 'money' }: { className?: string; s
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [reduced, set]);
+  }, [reduced, set, icon]);
 
   return (
     <div aria-hidden="true" className={cn('relative', className)}>
       {failed ? (
         <div
           className="absolute inset-[18%] rounded-[30%] opacity-90 blur-md"
-          style={{ backgroundImage: `conic-gradient(from 200deg, ${SETS[set].fallback})` }}
+          style={{
+            backgroundImage: `conic-gradient(from 200deg, ${SETS[icon ? 'love' : set].fallback})`,
+          }}
         />
       ) : (
         <canvas ref={canvasRef} className="size-full" />

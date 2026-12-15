@@ -15,6 +15,7 @@ import type {
   MatchProfile,
   MatchWallet,
 } from '../matchApi';
+import { MorphShape, type MorphIcon } from '@/components/deckgames/MorphShape';
 import { DrawerHeader } from './DrawerHeader';
 
 /**
@@ -79,9 +80,17 @@ export function WalletDrawer({
   const [view, setView] = useState<View | null>(null);
   const billing = profile.billing ?? 'second';
 
-  const rows: { id: View; name: string; note: string; value: string; show: boolean }[] = [
+  const rows: {
+    id: View;
+    icon: MorphIcon;
+    name: string;
+    note: string;
+    value: string;
+    show: boolean;
+  }[] = [
     {
       id: 'plus',
+      icon: 'plus',
       name: 'Match+',
       note: 'Unlimited extra time, an hour more, live pings',
       value: plus ? 'Active' : naira(wallet.prices.plus),
@@ -89,6 +98,7 @@ export function WalletDrawer({
     },
     {
       id: 'time',
+      icon: 'clock',
       name: 'Extra time',
       note: 'How you pay once the free minutes run out',
       value: billing === 'second' ? 'Per second' : 'Per minute',
@@ -96,6 +106,7 @@ export function WalletDrawer({
     },
     {
       id: 'badge',
+      icon: 'check',
       name: 'Verified badge',
       note: 'One selfie, checked by a person, then deleted',
       value: wallet.verified ? 'Active' : naira(wallet.prices.badge),
@@ -103,6 +114,7 @@ export function WalletDrawer({
     },
     {
       id: 'giftcards',
+      icon: 'card',
       name: 'Gift cards',
       note: 'Credit or Match+, sent to someone',
       value: giftCards?.cards.length ? `${giftCards.cards.length} yours` : 'Buy one',
@@ -110,6 +122,7 @@ export function WalletDrawer({
     },
     {
       id: 'brands',
+      icon: 'box',
       name: 'Brand cards',
       note: 'Chowdeck, Jumia and the rest, bought with credit',
       value: 'Browse',
@@ -181,11 +194,13 @@ export function WalletDrawer({
 }
 
 function SpendRow({
+  icon,
   name,
   note,
   value,
   onOpen,
 }: {
+  icon: MorphIcon;
   name: string;
   note: string;
   value: string;
@@ -198,9 +213,12 @@ function SpendRow({
         onClick={onOpen}
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.04]"
       >
-        <span className="min-w-0">
-          <span className="block text-[15px] font-medium">{name}</span>
-          <span className="mt-0.5 block text-[12.5px] leading-snug text-white/50">{note}</span>
+        <span className="flex min-w-0 items-center gap-3">
+          <MorphShape icon={icon} className="size-9 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-medium">{name}</span>
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-white/50">{note}</span>
+          </span>
         </span>
         <span className="flex shrink-0 items-center gap-2.5">
           <span className="font-mono text-[12.5px] tabular-nums text-white/70">{value}</span>

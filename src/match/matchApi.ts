@@ -36,8 +36,33 @@ export interface MatchProfile extends MatchHandles {
   billing: MatchBilling;
   /** ISO country code they chose; empty until asked. */
   country: string;
+  /** Their age now; null on profiles made before it was asked. */
+  age: number | null;
+  /** Free text; empty on profiles made before it was asked. */
+  city: string;
+  /** One line about themselves, up to 160 characters. */
+  bio: string;
   streak: MatchStreak;
 }
+
+/** What the lobby can change on a profile, a piece at a time. */
+export interface MatchSettingChange {
+  billing?: MatchBilling;
+  country?: string;
+  age?: number;
+  city?: string;
+  bio?: string;
+}
+
+/** Age, city and bio: asked at setup, changeable from the You drawer. */
+export interface MatchAbout {
+  age: string;
+  city: string;
+  bio: string;
+}
+
+/** The longest bio the server keeps. */
+export const BIO_MAX = 160;
 
 /** Evenings in a row with at least one call that connected. */
 export interface MatchStreak {
@@ -250,7 +275,15 @@ export const matchApi = {
   online: () => request<Online>('get', '/match/online'),
   me: () => request<MatchProfile | null>('get', '/match/me'),
   create: (
-    input: MatchHandles & { gender: Gender; adult: true; country?: string; invite?: string },
+    input: MatchHandles & {
+      gender: Gender;
+      adult: true;
+      country?: string;
+      age: number;
+      city: string;
+      bio: string;
+      invite?: string;
+    },
   ) => request<MatchProfile>('post', '/match/me', input),
   setHandles: (handles: MatchHandles) => request<MatchProfile>('patch', '/match/me', handles),
   matches: () => request<MatchMatch[]>('get', '/match/matches'),
@@ -282,7 +315,7 @@ export const matchApi = {
     request<{ paying: boolean }>('post', `/match/calls/${callId}/pay`),
   stopPaying: (callId: string) =>
     request<{ paying: boolean }>('delete', `/match/calls/${callId}/pay`),
-  updateMe: (change: Partial<MatchHandles & { billing: MatchBilling; country: string }>) =>
+  updateMe: (change: Partial<MatchHandles> & MatchSettingChange) =>
     request<MatchProfile>('patch', '/match/me', change),
   gift: (callId: string, gift: MatchGift) =>
     request<{ gift: MatchGift; creditMinor: number }>('post', `/match/calls/${callId}/gift`, {

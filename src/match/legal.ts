@@ -66,7 +66,15 @@ export const MATCH_PRIVACY: LegalDocument = {
             ],
             [
               'Your country',
-              'Only if you choose one. We use it to match you with people in the same country first. We never ask for or keep your location — just the country you pick.',
+              'Only if you choose one. We use it to match you with people in the same country first.',
+            ],
+            [
+              'Your age, city and bio',
+              'When you set up Match, and whenever you change them. Your age as you typed it and the date you typed it, so it can count up on its own; your city as you typed it; and the line you wrote about yourself. Nobody you talk to is shown them.',
+            ],
+            [
+              'Your location',
+              'Never. We don’t ask your device where you are, and we don’t work it out from your network address. The country and city are only what you choose and type.',
             ],
             [
               'Your X and Instagram usernames',
@@ -91,7 +99,7 @@ export const MATCH_PRIVACY: LegalDocument = {
             ],
             [
               'Match credit and purchases',
-              'Your balance and a record of every top-up and every spend — extra minutes, gifts, themed-night entries, the Verified badge and Match+ — with its amount and date.',
+              'Your balance and a record of every top-up and every spend — extra minutes, gifts, themed-night entries and Match+ — with its amount and date.',
             ],
             [
               'Gift cards',
@@ -374,7 +382,7 @@ export const MATCH_TERMS: LegalDocument = {
             ],
             [
               'Verified badge',
-              '₦500, once. A person at Deck checks one selfie. If it’s declined, the ₦500 goes back to your credit. The badge means a person matched the photo to a live pose — it is not an identity or background check.',
+              'Free. A person at Deck checks one selfie; if it’s declined you can try again. The badge means a person matched the photo to a live pose — it is not an identity or background check.',
             ],
             [
               'Match+',

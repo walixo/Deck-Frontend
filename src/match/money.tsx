@@ -343,15 +343,18 @@ export function VerifyCard({
     <section className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[15px] font-medium">Get the Verified badge</p>
-        <p className="font-mono text-[12px] text-white/60">{naira(wallet.prices.badge)} once</p>
+        <p className="font-mono text-[12px] text-white/60">
+          {wallet.prices.badge ? `${naira(wallet.prices.badge)} once` : 'Free'}
+        </p>
       </div>
       <p className="mt-1 text-[13px] leading-relaxed text-white/55">
         People you talk to see you’re real. A person at Deck checks one selfie, then deletes it.
       </p>
       {state === 'declined' && wallet.verification?.note && (
         <p className="mt-2 text-[13px] text-[#ffb3c4]">
-          Last time: {wallet.verification.note} Your {naira(wallet.prices.badge)} went back to your
-          credit.
+          Last time: {wallet.verification.note}
+          {wallet.prices.badge > 0 &&
+            ` Your ${naira(wallet.prices.badge)} went back to your credit.`}
         </p>
       )}
       {prompt ? (
@@ -386,7 +389,7 @@ export function VerifyCard({
             onClick={() => input.current?.click()}
             className={cn(PRIMARY, 'w-full')}
           >
-            Take selfie · {naira(wallet.prices.badge)}
+            {wallet.prices.badge ? `Take selfie · ${naira(wallet.prices.badge)}` : 'Take selfie'}
           </PayButton>
         </div>
       ) : (
@@ -624,8 +627,8 @@ export function CountryCard({
     <section className={CARD}>
       <p className="text-[15px] font-medium">Where are you?</p>
       <p className="mt-1 text-[13px] text-white/55">
-        We match you with people in your country first. Only the country is kept — never your
-        location.
+        We match you with people in your country first. We keep the country you choose — never your
+        device’s location.
       </p>
       <div className="mt-4 flex gap-2">
         <CountrySelect value={choice} onChange={setChoice} className="min-w-0 flex-1" />

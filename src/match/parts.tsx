@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { isIOS, isInstalled, pushSupported, useInstallPrompt } from './device';
-import { CARD, FIELD, LOVE, QUIET } from './styles';
-import type { MatchHandles, MatchProfile, Online } from './matchApi';
-import { SITES, other, plural, type Site } from './util';
+import { CARD, FIELD, LABEL, LINK, LOVE, QUIET } from './styles';
+import {
+  BIO_MAX,
+  type MatchAbout,
+  type MatchHandles,
+  type MatchProfile,
+  type MatchSettingChange,
+  type Online,
+} from './matchApi';
+import { SITES, aboutProblem, other, plural, type Site } from './util';
 
 /**
  * The pieces more than one Match screen is built from.
@@ -88,7 +95,15 @@ export function HandlesEditor({
 }
 
 /** Opens their profile in the X or Instagram app, or the site. */
-export function OpenLink({ href, site, solid = false }: { href: string; site: Site; solid?: boolean }) {
+export function OpenLink({
+  href,
+  site,
+  solid = false,
+}: {
+  href: string;
+  site: Site;
+  solid?: boolean;
+}) {
   return (
     <a
       href={href}
@@ -261,6 +276,147 @@ export function SectionCard({
             </button>
           </div>
         </form>
+      )}
+    </section>
+  );
+}
+
+/** Age, city and a bio: the three inputs, as setup and the You drawer both show them. */
+export function AboutFields({
+  value,
+  onChange,
+}: {
+  value: MatchAbout;
+  onChange: (value: MatchAbout) => void;
+}) {
+  const input =
+    'w-full bg-transparent px-4 py-3 text-[15px] outline-none placeholder:text-white/25';
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-[6.5rem_1fr] gap-2">
+        <label className={FIELD}>
+          <span className="sr-only">Age</span>
+          <input
+            value={value.age}
+            onChange={(event) =>
+              onChange({ ...value, age: event.target.value.replace(/\D/g, '').slice(0, 2) })
+            }
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Age"
+            className={input}
+          />
+        </label>
+        <label className={FIELD}>
+          <span className="sr-only">City</span>
+          <input
+            value={value.city}
+            onChange={(event) => onChange({ ...value, city: event.target.value.slice(0, 60) })}
+            autoComplete="address-level2"
+            placeholder="City"
+            className={input}
+          />
+        </label>
+      </div>
+      <label className={cn('block', FIELD)}>
+        <span className="sr-only">Bio</span>
+        <textarea
+          value={value.bio}
+          onChange={(event) =>
+            onChange({ ...value, bio: event.target.value.replace(/\n/g, ' ').slice(0, BIO_MAX) })
+          }
+          rows={3}
+          aria-label="Bio"
+          placeholder="A line about you — what you’re into, what you’d talk about for hours"
+          className={cn(input, 'block resize-none leading-relaxed')}
+        />
+        <span
+          aria-hidden="true"
+          className="block px-4 pb-2.5 text-right font-mono text-[11px] text-white/35"
+        >
+          {value.bio.length}/{BIO_MAX}
+        </span>
+      </label>
+    </div>
+  );
+}
+
+/** Age, city and bio in the You drawer: shown, and changed in place. */
+export function AboutCard({
+  profile,
+  onSave,
+}: {
+  profile: MatchProfile;
+  onSave: (change: MatchSettingChange) => Promise<boolean>;
+}) {
+  const empty = profile.age == null && !profile.city && !profile.bio;
+  const [editing, setEditing] = useState(empty);
+  const [about, setAbout] = useState<MatchAbout>({
+    age: profile.age == null ? '' : String(profile.age),
+    city: profile.city,
+    bio: profile.bio,
+  });
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const where = [profile.age == null ? '' : String(profile.age), profile.city]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <section className={CARD}>
+      <div className="flex items-center justify-between gap-3">
+        <p className={LABEL}>About you</p>
+        {!empty && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(!editing);
+              setProblem('');
+            }}
+            className={LINK}
+          >
+            {editing ? 'Close' : 'Change'}
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <div className="mt-3">
+          {empty && (
+            <p className="mb-3 text-[13px] text-white/55">
+              New on Match: your age, your city and a line about you.
+            </p>
+          )}
+          <AboutFields value={about} onChange={setAbout} />
+          {problem && <p className="mt-2 text-[13px] text-[#ffb3c4]">{problem}</p>}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              const wrong = aboutProblem(about);
+              if (wrong) return setProblem(wrong);
+              setProblem('');
+              setBusy(true);
+              const saved = await onSave({
+                age: Number(about.age),
+                city: about.city.trim(),
+                bio: about.bio.trim(),
+              });
+              setBusy(false);
+              if (saved) setEditing(false);
+            }}
+            className={cn(QUIET, 'mt-3 w-full px-5 py-3 text-[14px]')}
+          >
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      ) : (
+        <div className="mt-2">
+          {where && <p className="text-[15px]">{where}</p>}
+          {profile.bio && (
+            <p className="mt-1 text-[14px] leading-relaxed text-white/60">{profile.bio}</p>
+          )}
+        </div>
       )}
     </section>
   );

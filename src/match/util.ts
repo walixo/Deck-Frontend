@@ -1,4 +1,4 @@
-import type { Gender, MatchGift, MatchHandles } from './matchApi';
+import type { Gender, MatchAbout, MatchGift, MatchHandles } from './matchApi';
 
 /**
  * Match's small pure helpers: which side is the other one, people as words,
@@ -22,7 +22,8 @@ export const clock = new Intl.DateTimeFormat('en-NG', {
   minute: '2-digit',
   hour12: true,
 });
-export const timeOf = (ms: number) => clock.format(ms).toLowerCase().replace(':00', '').replace(/\s/g, '');
+export const timeOf = (ms: number) =>
+  clock.format(ms).toLowerCase().replace(':00', '').replace(/\s/g, '');
 
 export const SITES = {
   x: { name: 'X', field: 'X username', url: (handle: string) => `https://x.com/${handle}` },
@@ -48,4 +49,19 @@ export const linksFor = (handles: MatchHandles) =>
 export function giftPending(pending: string | null, callId: string): MatchGift | 'other' | null {
   if (!pending) return null;
   return pending.startsWith(`gift:${callId}:`) ? (pending.split(':')[2] as MatchGift) : 'other';
+}
+
+/**
+ * What is wrong with an age, city and bio, in the words the form shows, or
+ * null when all three will do. The server checks the same things; this only
+ * saves a round trip for the common slips.
+ */
+export function aboutProblem(about: MatchAbout): string | null {
+  const age = Number(about.age);
+  if (!about.age.trim() || !Number.isInteger(age)) return 'Enter your age.';
+  if (age < 18) return 'Match is for people 18 and over.';
+  if (age > 99) return 'Enter your real age.';
+  if (!about.city.trim()) return 'Enter your city.';
+  if (!about.bio.trim()) return 'Write a line about yourself.';
+  return null;
 }

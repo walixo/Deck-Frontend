@@ -20,6 +20,8 @@ import {
   type MatchTime,
   type MatchHandles,
   type MatchMatch,
+  type MatchRing,
+  type MatchRingEnd,
   type MatchWallet,
   type MatchProfile,
   type MatchAbout,
@@ -50,8 +52,26 @@ import {
 import { guessCountry } from './countries';
 import { CARD, EYEBROW, GLOW, LABEL, LOVE, PILL, PRIMARY, QUIET, SOFT } from './styles';
 import { Lobby } from './lobby/Lobby';
-import { AboutFields, HandleInput, HandlesEditor, OpenLink, PingCard } from './parts';
-import { SITES, aboutProblem, giftPending, linksFor, other, people, timeOf } from './util';
+import {
+  AboutFields,
+  HandleInput,
+  HandlesEditor,
+  MatchHandleInput,
+  OpenLink,
+  PingCard,
+} from './parts';
+import {
+  SITES,
+  aboutProblem,
+  canShare,
+  giftPending,
+  linksFor,
+  matchHandleProblem,
+  other,
+  people,
+  sharedNames,
+  timeOf,
+} from './util';
 import { isIOS, subscribeToPings, unsubscribeFromPings, useWakeLock } from './device';
 import { VoiceCall } from './voiceCall';
 import { VoiceOrb } from './VoiceOrb';
@@ -213,6 +233,8 @@ export function MatchApp({
   /* "Talk again" for the call that just ended: said by this person, and by both. */
   const [again, setAgain] = useState({ said: false, mutual: false });
   const [invite, setInvite] = useState<MatchInvite | null>(null);
+  /* A call back ringing, either way, with when it stops on this device's clock. */
+  const [ring, setRing] = useState<(MatchRing & { until: number }) | null>(null);
   const [recap, setRecap] = useState<MatchRecap | null>(null);
   const now = useNow(screen === 'live' || screen === 'ended');
   useWakeLock(screen === 'connecting' || screen === 'live');
@@ -294,6 +316,9 @@ export function MatchApp({
         if (hello.state === 'waiting' && !mic.current)
           void matchApi.unqueue().catch(() => undefined);
         if (hello.state === 'idle' && screen === 'waiting') setScreen('lobby');
+        /* Opened from a "they're calling" push: the ring is still going. */
+        const pendingRing = (raw as { ring: MatchRing | null }).ring;
+        setRing(pendingRing && { ...pendingRing, until: Date.now() + pendingRing.leftMs });
         break;
       }
       case 'online':
@@ -308,13 +333,15 @@ export function MatchApp({
         setNotice('Match has closed for tonight. Back tomorrow at 8pm.');
         break;
       case 'matched': {
-        const { callId, caller, them, prompt, reunion } = raw as {
+        const { callId, caller, them, prompt, reunion, callback } = raw as {
           callId: string;
           caller: boolean;
           them?: { verified: boolean };
           prompt?: string;
           reunion?: boolean;
+          callback?: boolean;
         };
+        setRing(null);
         if (!mic.current || !audio.current) {
           void matchApi.leave(callId).catch(() => undefined);
           return;
@@ -343,7 +370,7 @@ export function MatchApp({
         });
         setTime(NO_TIME);
         setMuted(false);
-        setNotice(reunion ? 'You both wanted to talk again — here they are.' : '');
+        setNotice(callback ? '' : reunion ? 'You both wanted to talk again — here they are.' : '');
         setScreen('connecting');
         break;
       }
@@ -449,6 +476,31 @@ export function MatchApp({
         refreshRecap();
         break;
       }
+      case 'ring': {
+        const next = raw as MatchRing;
+        setRing({ ...next, until: Date.now() + next.leftMs });
+        break;
+      }
+      case 'ring-ended': {
+        const { ringId, reason } = raw as { ringId: string; reason: MatchRingEnd };
+        if (ring?.ringId !== ringId) break;
+        setRing(null);
+        if (reason === 'answered') break;
+        /* A ring that didn't turn into a call: the caller's microphone goes back. */
+        if (ring.direction === 'out' && !voice.current && screen !== 'waiting') dropMic();
+        setNotice(
+          ring.direction === 'out'
+            ? reason === 'declined'
+              ? `@${ring.handle} can’t talk right now.`
+              : reason === 'missed'
+                ? `@${ring.handle} didn’t pick up.`
+                : ''
+            : reason === 'cancelled' || reason === 'missed'
+              ? `You missed a call from @${ring.handle}.`
+              : '',
+        );
+        break;
+      }
       case 'invite': {
         const bonus = raw as { message: string };
         setNotice(`🎉 ${bonus.message}`);
@@ -539,8 +591,12 @@ export function MatchApp({
 
   /* ---------------------------------------------------------- actions --- */
 
-  const find = async () => {
-    setNotice('');
+  /**
+   * The microphone, the audio context and where to call through: everything a
+   * call needs before one can start. False, with a notice, if the microphone
+   * is refused. `why` finishes the "allow Microphone, then…" sentence.
+   */
+  const readyVoice = async (why: string): Promise<boolean> => {
     try {
       mic.current ??= await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -552,9 +608,9 @@ export function MatchApp({
           ? 'No microphone found. Plug one in or switch devices, then try again.'
           : name === 'NotReadableError'
             ? 'Your microphone is busy in another app. Close it there and try again.'
-            : 'Microphone blocked. Click the icon at the left of the address bar, allow Microphone, then press Find someone again.',
+            : `Microphone blocked. Click the icon at the left of the address bar, allow Microphone, then ${why}.`,
       );
-      return;
+      return false;
     }
     /* Made after the microphone opens and at its sample rate: a context made
        first, at the speaker's rate, is what turned calls to static on some
@@ -576,6 +632,12 @@ export function MatchApp({
       const got = await matchApi.ice().catch(() => null);
       if (got) ice.current = { servers: got.iceServers, at: Date.now() };
     }
+    return true;
+  };
+
+  const find = async () => {
+    setNotice('');
+    if (!(await readyVoice('press Find someone again'))) return;
     try {
       const { position } = await matchApi.queue();
       setQueue((current) => ({ position, otherWaiting: current?.otherWaiting ?? false }));
@@ -587,6 +649,56 @@ export function MatchApp({
       setNotice(error instanceof Error ? error.message : 'Could not join the line.');
       if (paymentCode(error) === 'entry') refreshWallet();
     }
+  };
+
+  /** Calls back someone from Your matches. */
+  const callBack = async (match: MatchMatch) => {
+    setNotice('');
+    if (!(await readyVoice('press Call again'))) return;
+    try {
+      const { ringId, away } = await matchApi.ring(match.callId);
+      setRing(
+        (current) =>
+          current ?? {
+            ringId,
+            direction: 'out',
+            handle: match.handles.handle,
+            verified: match.verified,
+            leftMs: 40_000,
+            until: Date.now() + 40_000,
+          },
+      );
+      if (away) setNotice(`@${match.handles.handle} isn’t on Match right now — we’ve pinged them.`);
+    } catch (error) {
+      dropMic();
+      setNotice(error instanceof Error ? error.message : 'Could not call them.');
+    }
+  };
+
+  const answerRing = async () => {
+    if (!ring) return;
+    const id = ring.ringId;
+    if (!(await readyVoice('answer again'))) {
+      void matchApi.decline(id).catch(() => undefined);
+      setRing(null);
+      return;
+    }
+    try {
+      await matchApi.answer(id);
+    } catch (error) {
+      dropMic();
+      setRing(null);
+      setNotice(error instanceof Error ? error.message : 'That call has stopped ringing.');
+    }
+  };
+
+  const endRing = () => {
+    if (!ring) return;
+    void (
+      ring.direction === 'in' ? matchApi.decline(ring.ringId) : matchApi.hangUpRing(ring.ringId)
+    ).catch(() => undefined);
+    if (ring.direction === 'out' && screen !== 'waiting') dropMic();
+    setRing(null);
   };
 
   const cancel = async () => {
@@ -966,14 +1078,21 @@ export function MatchApp({
   };
 
   const saveHandles = async (handles: MatchHandles) => {
+    /* The handle goes only when it changed: changing it is rationed, and an
+       empty one isn't a handle at all. */
+    const { handle, ...usernames } = handles;
+    const change = handle && handle !== profile?.handle ? { ...usernames, handle } : usernames;
     try {
-      setProfile(await matchApi.setHandles(handles));
+      setProfile(await matchApi.setHandles(change));
       setNotice('');
       return true;
     } catch (error) {
       setNotice(
         error instanceof RequestError
-          ? (error.fieldError('x') ?? error.fieldError('instagram') ?? error.message)
+          ? (error.fieldError('handle') ??
+              error.fieldError('x') ??
+              error.fieldError('instagram') ??
+              error.message)
           : 'Could not save.',
       );
       return false;
@@ -1013,6 +1132,8 @@ export function MatchApp({
         wallet={wallet}
         pending={pending}
         onFind={find}
+        onCallBack={callBack}
+        ringing={Boolean(ring)}
         onSaveHandles={saveHandles}
         onTogglePings={togglePings}
         onRequestSection={requestSection}
@@ -1102,6 +1223,7 @@ export function MatchApp({
       {body}
       <Toast notice={notice} onDone={clearNotice} />
       {reporting && <ReportSheet onReport={report} onClose={() => setReporting(false)} />}
+      {ring && <RingSheet ring={ring} onAnswer={answerRing} onEnd={endRing} />}
       {buyingGiftCard && giftCards && (
         <GiftCardBuySheet
           data={giftCards}
@@ -1286,8 +1408,8 @@ function SignedOut({ online, gift }: { online: Online | null; gift: boolean }) {
         <span className={cn('block', SOFT)}>Two minutes.</span>
       </h1>
       <p className="mx-auto mt-5 max-w-sm text-[16px] leading-relaxed text-white/65">
-        No photos, no profiles. Talk to someone online right now — and if you click, swap X or
-        Instagram usernames.
+        No photos, no profiles. Talk to someone online right now — and if you click, swap Match
+        handles to call again, or your X or Instagram.
       </p>
       <a
         href={googleSignInUrl()}
@@ -1318,7 +1440,7 @@ function Setup({
   onSignOut: () => void;
 }) {
   const [gender, setGender] = useState<Gender | null>(null);
-  const [handles, setHandles] = useState<MatchHandles>({ x: '', instagram: '' });
+  const [handles, setHandles] = useState<MatchHandles>({ x: '', instagram: '', handle: '' });
   const [country, setCountry] = useState(guessCountry);
   const [about, setAbout] = useState<MatchAbout>({ age: '', city: '', bio: '' });
   const [adult, setAdult] = useState(false);
@@ -1334,6 +1456,8 @@ function Setup({
         if (!gender) return setProblem('Choose whether you are a man or a woman.');
         const wrong = aboutProblem(about);
         if (wrong) return setProblem(wrong);
+        const badHandle = matchHandleProblem(handles.handle);
+        if (badHandle) return setProblem(badHandle);
         if (!adult) return setProblem('Match is for people 18 and over.');
         setBusy(true);
         try {
@@ -1342,6 +1466,7 @@ function Setup({
               gender,
               x: handles.x.trim(),
               instagram: handles.instagram.trim(),
+              handle: handles.handle || undefined,
               country,
               age: Number(about.age),
               city: about.city.trim(),
@@ -1431,12 +1556,20 @@ function Setup({
       </div>
       <div>
         <p className="text-[14px] font-medium">
-          Your X and Instagram
+          Ways to stay in touch
           <span className="ml-2 text-[12px] font-normal text-white/45">
             optional — one is needed to share
           </span>
         </p>
         <div className="mt-2 space-y-2">
+          <MatchHandleInput
+            value={handles.handle}
+            onChange={(handle) => setHandles({ ...handles, handle })}
+          />
+          <p className="px-1 text-[12px] leading-relaxed text-white/45">
+            A Match handle stays on Match: only people you swap with see it, and they can call you
+            back with it. No need to share your X or Instagram.
+          </p>
           <HandleInput site="x" value={handles.x} onChange={(x) => setHandles({ ...handles, x })} />
           <HandleInput
             site="instagram"
@@ -1783,6 +1916,17 @@ function After({
         <div className={cn(CARD, 'mx-auto mt-8 max-w-sm p-6 text-left')}>
           <p className={EYEBROW}>It’s a match — carry on here</p>
           <div className="mt-4 space-y-2.5">
+            {revealed.handle && (
+              <div className="rounded-[18px] bg-white/[0.07] px-4 py-3.5">
+                <p className={LABEL}>On Match</p>
+                <p className="mt-1 break-all font-mono text-[22px] font-semibold leading-tight tracking-[-0.02em]">
+                  @{revealed.handle}
+                </p>
+                <p className="mt-1.5 text-[13px] text-white/55">
+                  Call them back from Your matches while Match is open.
+                </p>
+              </div>
+            )}
             {linksFor(revealed).map((link) => (
               <div
                 key={link.site}
@@ -1807,21 +1951,22 @@ function After({
       ) : ended.canShare && left > 0 ? (
         <div className="mx-auto mt-6 max-w-sm space-y-4">
           <p className="text-[15px] leading-relaxed text-white/65">
-            Want to keep talking? Share your X or Instagram. You’ll only see theirs — and they yours
-            — if you both share.
+            Want to keep talking? Share your Match handle, X or Instagram. You’ll only see theirs —
+            and they yours — if you both share.
           </p>
-          {!profile.x && !profile.instagram ? (
-            <HandlesEditor value={{ x: '', instagram: '' }} onSave={onSaveHandles} cta="Add" />
+          {!canShare(profile) ? (
+            <HandlesEditor
+              value={{ x: '', instagram: '', handle: '' }}
+              onSave={onSaveHandles}
+              cta="Add"
+            />
           ) : shared ? (
             <p className="rounded-[18px] bg-white/[0.07] px-4 py-4 text-[15px] text-[#ff8fab]">
               Shared. Waiting to see if they share too…
             </p>
           ) : (
             <button type="button" onClick={onShare} className={cn(PRIMARY, 'w-full py-5')}>
-              Share my{' '}
-              {linksFor(profile)
-                .map((link) => SITES[link.site].name)
-                .join(' & ')}
+              Share my {sharedNames(profile)}
             </button>
           )}
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">
@@ -1878,6 +2023,77 @@ function Paused({ onSignOut }: { onSignOut: () => void }) {
       <button type="button" onClick={onSignOut} className={cn(QUIET, 'mt-8')}>
         Sign out
       </button>
+    </div>
+  );
+}
+
+/**
+ * A call back, ringing: someone calling you, with Answer and Decline, or you
+ * calling them, with Hang up. It counts down with the ring.
+ */
+function RingSheet({
+  ring,
+  onAnswer,
+  onEnd,
+}: {
+  ring: MatchRing & { until: number };
+  onAnswer: () => Promise<void>;
+  onEnd: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const now = useNow(true);
+  const left = Math.max(0, Math.ceil((ring.until - now) / 1000));
+  const incoming = ring.direction === 'in';
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={incoming ? `@${ring.handle} is calling` : `Calling @${ring.handle}`}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center"
+    >
+      <div className={cn(CARD, 'w-full max-w-sm p-7 text-center')}>
+        <MorphShape set="love" className="mx-auto -my-3 aspect-square w-32 animate-pulse" />
+        <p className={EYEBROW}>{incoming ? 'Calling you' : 'Calling'}</p>
+        <p className="mt-3 flex items-center justify-center gap-2 break-all font-mono text-[26px] font-semibold tracking-[-0.02em]">
+          @{ring.handle}
+          {incoming && ring.verified && <VerifiedMark />}
+        </p>
+        <p className="mt-2 text-[14px] text-white/55">
+          {incoming
+            ? 'Someone you swapped with wants to talk again.'
+            : 'Waiting for them to pick up…'}{' '}
+          <span className="font-mono tabular-nums">{left}s</span>
+        </p>
+        <div className="mt-7 flex gap-3">
+          <button
+            type="button"
+            onClick={onEnd}
+            className={cn(
+              PILL,
+              'flex-1 bg-[#ff7a59]/[0.22] text-[#f4f2ee] hover:bg-[#ff7a59]/[0.32]',
+            )}
+          >
+            {incoming ? 'Decline' : 'Hang up'}
+          </button>
+          {incoming && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                await onAnswer();
+                setBusy(false);
+              }}
+              className={cn(
+                PILL,
+                'flex-1 bg-[linear-gradient(120deg,#5dcaa5,#7fe0bf)] text-[#06261c] shadow-[0_14px_36px_rgb(93_202_165_/_0.35)]',
+              )}
+            >
+              {busy ? 'Answering…' : 'Answer'}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

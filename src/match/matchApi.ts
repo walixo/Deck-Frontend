@@ -14,11 +14,29 @@ import type { CallQuality } from './voiceCall';
 
 export type Gender = 'male' | 'female';
 
-/** Where two people carry on after a call: usernames without the @. */
+/**
+ * Where two people carry on after a call, without the @: X, Instagram, and
+ * their Match handle — the one that keeps them on Match, to call back.
+ */
 export interface MatchHandles {
   x: string;
   instagram: string;
+  handle: string;
 }
+
+/**
+ * A call back ringing, as this person sees it: someone calling them (`in`),
+ * or them calling someone (`out`). `handle` is the other person's.
+ */
+export interface MatchRing {
+  ringId: string;
+  direction: 'in' | 'out';
+  handle: string;
+  verified: boolean;
+  leftMs: number;
+}
+
+export type MatchRingEnd = 'answered' | 'declined' | 'cancelled' | 'missed';
 
 export interface MatchProfile extends MatchHandles {
   gender: Gender;
@@ -269,13 +287,17 @@ export type MatchEvent =
   | 'banned'
   | 'prompt'
   | 'again'
-  | 'invite';
+  | 'invite'
+  | 'ring'
+  | 'ring-ended';
 
 export const matchApi = {
   online: () => request<Online>('get', '/match/online'),
   me: () => request<MatchProfile | null>('get', '/match/me'),
   create: (
-    input: MatchHandles & {
+    input: Omit<MatchHandles, 'handle'> & {
+      /** Only when chosen: an empty handle isn't one. */
+      handle?: string;
       gender: Gender;
       adult: true;
       country?: string;
@@ -285,8 +307,16 @@ export const matchApi = {
       invite?: string;
     },
   ) => request<MatchProfile>('post', '/match/me', input),
-  setHandles: (handles: MatchHandles) => request<MatchProfile>('patch', '/match/me', handles),
+  /** Saves usernames; the Match handle only when it changed, since changing it is rationed. */
+  setHandles: (handles: Partial<MatchHandles>) =>
+    request<MatchProfile>('patch', '/match/me', handles),
   matches: () => request<MatchMatch[]>('get', '/match/matches'),
+  /** Calls back someone from Your matches, by the call where you swapped. */
+  ring: (callId: string) =>
+    request<{ ringId: string; away: boolean }>('post', `/match/matches/${callId}/ring`),
+  answer: (ringId: string) => request<{ answered: true }>('post', `/match/rings/${ringId}/answer`),
+  decline: (ringId: string) => request('post', `/match/rings/${ringId}/decline`),
+  hangUpRing: (ringId: string) => request('delete', `/match/rings/${ringId}`),
   queue: () => request<{ position: number }>('post', '/match/queue'),
   unqueue: () => request<{ left: boolean }>('delete', '/match/queue'),
   signal: (callId: string, data: Record<string, unknown>) =>

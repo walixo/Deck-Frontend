@@ -238,7 +238,10 @@ function MatchPanel({ href }: { href: string }) {
   const points = [
     ['No photos, no profiles', 'Just a voice. You hear each other before anything else.'],
     ['Every night, 8–11pm', 'Lagos time. Men meet women, women meet men.'],
-    ['Liked them? Swap socials', 'Your X or Instagram — revealed only if you both tap.'],
+    [
+      'Liked them? Swap handles',
+      'Your Match handle, X or Instagram — revealed only if you both tap.',
+    ],
   ];
   return (
     <section className="dark relative isolate overflow-hidden bg-[#0b0a09] text-white">

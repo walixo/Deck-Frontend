@@ -10,7 +10,7 @@ import {
   type MatchSettingChange,
   type Online,
 } from './matchApi';
-import { SITES, aboutProblem, other, plural, type Site } from './util';
+import { SITES, aboutProblem, matchHandleProblem, other, plural, type Site } from './util';
 
 /**
  * The pieces more than one Match screen is built from.
@@ -20,6 +20,44 @@ import { SITES, aboutProblem, other, plural, type Site } from './util';
  * both of them use has to live somewhere neither owns — importing these back
  * out of `MatchApp` would make the two modules import each other.
  */
+
+/**
+ * The Match handle field: lowercase as you type, no @. It's the one
+ * username that lives on Match, so it says so.
+ */
+export function MatchHandleInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <span className={cn('flex items-center', FIELD)}>
+      <span className="w-28 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-[#ff8fab]">
+        Match
+      </span>
+      <span className="font-mono text-[16px] text-white/45">@</span>
+      <input
+        value={value}
+        onChange={(event) =>
+          onChange(
+            event.target.value
+              .toLowerCase()
+              .replace(/^@/, '')
+              .replace(/[^a-z0-9_.]/g, ''),
+          )
+        }
+        maxLength={24}
+        placeholder="your handle"
+        aria-label="Match handle"
+        autoComplete="off"
+        autoCapitalize="none"
+        className="w-full bg-transparent px-2 py-3.5 font-mono text-[16px] outline-none placeholder:text-white/25"
+      />
+    </span>
+  );
+}
 
 /** One username field: pasted links and a leading @ are tidied as you type. */
 export function HandleInput({
@@ -33,7 +71,7 @@ export function HandleInput({
 }) {
   return (
     <span className={cn('flex items-center', FIELD)}>
-      <span className="w-24 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-white/45">
+      <span className="w-28 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-white/45">
         {SITES[site].name}
       </span>
       <span className="font-mono text-[16px] text-white/45">@</span>
@@ -67,25 +105,42 @@ export function HandlesEditor({
 }) {
   const [draft, setDraft] = useState(value);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
   return (
     <form
       className="space-y-2"
       onSubmit={async (event) => {
         event.preventDefault();
+        const wrong = matchHandleProblem(draft.handle);
+        if (wrong) return setProblem(wrong);
+        setProblem('');
         setBusy(true);
-        await onSave({ x: draft.x.trim(), instagram: draft.instagram.trim() });
+        await onSave({
+          x: draft.x.trim(),
+          instagram: draft.instagram.trim(),
+          handle: draft.handle,
+        });
         setBusy(false);
       }}
     >
+      <MatchHandleInput
+        value={draft.handle}
+        onChange={(handle) => setDraft({ ...draft, handle })}
+      />
+      <p className="px-1 pb-1 text-left text-[12px] leading-relaxed text-white/45">
+        Just for Match — not your Deck or GameID name. Only people you swap with see it, and they
+        can call you back with it.{value.handle ? ' You can change it once a month.' : ''}
+      </p>
       <HandleInput site="x" value={draft.x} onChange={(x) => setDraft({ ...draft, x })} />
       <HandleInput
         site="instagram"
         value={draft.instagram}
         onChange={(instagram) => setDraft({ ...draft, instagram })}
       />
+      {problem && <p className="text-left text-[13px] text-[#ffb3c4]">{problem}</p>}
       <button
         type="submit"
-        disabled={busy || (!draft.x.trim() && !draft.instagram.trim())}
+        disabled={busy || (!draft.handle && !draft.x.trim() && !draft.instagram.trim())}
         className={cn(QUIET, 'w-full py-3')}
       >
         {cta}

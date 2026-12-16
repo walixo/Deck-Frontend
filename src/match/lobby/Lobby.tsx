@@ -49,6 +49,8 @@ export function Lobby({
   wallet,
   pending,
   onFind,
+  onCallBack,
+  ringing,
   onSaveHandles,
   onTogglePings,
   onRequestSection,
@@ -77,6 +79,10 @@ export function Lobby({
   wallet: MatchWallet | null;
   pending: string | null;
   onFind: () => void;
+  /** Calls back someone from Your matches by their Match handle. */
+  onCallBack: (match: MatchMatch) => void;
+  /** A call back is ringing, either way: no second one from here. */
+  ringing: boolean;
   onSaveHandles: (handles: MatchHandles) => Promise<boolean>;
   onTogglePings: () => void;
   onRequestSection: (note: string) => Promise<boolean>;
@@ -104,6 +110,9 @@ export function Lobby({
   const plus = Boolean(wallet?.plusUntil ?? profile.plusUntil);
   /* The Match+ hour after closing counts as open, for members. */
   const late = Boolean(online && !online.hours.open && online.late.open);
+  /* Calling back follows the hours: open, or the late window for Match+ (the
+     server also needs the other person to be a member then). */
+  const canCall = Boolean(online?.hours.open || (late && profile.plusUntil));
   const open = (online?.hours.open ?? true) || (late && plus);
   /* A paid themed night: the way in replaces Find until they have joined. */
   const entry =
@@ -234,11 +243,33 @@ export function Lobby({
           <ul className={cn(CARD, 'mt-3 divide-y divide-white/10 p-0')}>
             {matches.map((match) => (
               <li key={match.callId} className="space-y-2.5 px-5 py-4">
+                {match.handles.handle && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-mono text-[16px]">
+                        @{match.handles.handle}
+                      </span>
+                      {match.verified && <VerifiedMark />}
+                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ff8fab]">
+                        Match
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canCall || ringing}
+                      title={canCall ? undefined : 'You can call back while Match is open'}
+                      onClick={() => onCallBack(match)}
+                      className="inline-block shrink-0 whitespace-nowrap rounded-full bg-[linear-gradient(120deg,#5dcaa5,#7fe0bf)] px-3.5 py-2 text-[13px] font-semibold text-[#06261c] disabled:opacity-40"
+                    >
+                      Call
+                    </button>
+                  </div>
+                )}
                 {linksFor(match.handles).map((link, index) => (
                   <div key={link.site} className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-mono text-[16px]">@{link.handle}</span>
-                      {index === 0 && match.verified && <VerifiedMark />}
+                      {index === 0 && !match.handles.handle && match.verified && <VerifiedMark />}
                     </span>
                     <OpenLink href={link.href} site={link.site} />
                   </div>

@@ -45,15 +45,15 @@ export function YouDrawer({
 
       <section className={CARD}>
         <div className="flex items-center justify-between gap-3">
-          <p className={LABEL}>Your X and Instagram</p>
+          <p className={LABEL}>Your handles</p>
           <button type="button" onClick={() => setEditing(!editing)} className={LINK}>
-            {editing ? 'Close' : links.length ? 'Change' : 'Add'}
+            {editing ? 'Close' : links.length || profile.handle ? 'Change' : 'Add'}
           </button>
         </div>
         {editing ? (
           <div className="mt-3">
             <HandlesEditor
-              value={{ x: profile.x, instagram: profile.instagram }}
+              value={{ x: profile.x, instagram: profile.instagram, handle: profile.handle }}
               onSave={async (handles) => {
                 const saved = await onSaveHandles(handles);
                 if (saved) setEditing(false);
@@ -63,6 +63,18 @@ export function YouDrawer({
           </div>
         ) : (
           <div className="mt-2 space-y-1">
+            {profile.handle ? (
+              <p className="font-mono text-[17px]">
+                @{profile.handle}{' '}
+                <span className="text-[12px] uppercase tracking-[0.12em] text-[#ff8fab]">
+                  on Match
+                </span>
+              </p>
+            ) : (
+              <p className="text-[14px] text-white/45">
+                No Match handle yet — add one so people you swap with can call you back.
+              </p>
+            )}
             {links.map((link) => (
               <p key={link.site} className="font-mono text-[17px]">
                 @{link.handle}{' '}
@@ -71,7 +83,7 @@ export function YouDrawer({
                 </span>
               </p>
             ))}
-            {!links.length && (
+            {!links.length && !profile.handle && (
               <p className="text-[15px] text-white/40">Not added — you’ll need one to share</p>
             )}
           </div>

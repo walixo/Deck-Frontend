@@ -43,7 +43,7 @@ export const MATCH_PRIVACY: LegalDocument = {
           items: [
             'Your voice is never recorded, and it never passes through our servers. It goes straight from your browser to theirs.',
             'The person you talk to learns nothing about you except your voice — and the Verified badge, if you have it.',
-            'Your X and Instagram usernames are shown to someone only if you both tap share after a call.',
+            'Your Match handle, X and Instagram usernames are shown to someone only if you both tap share after a call.',
             'Match runs no ads, no analytics and no tracking cookies, and we never sell your data.',
           ],
         },
@@ -79,6 +79,10 @@ export const MATCH_PRIVACY: LegalDocument = {
             [
               'Your X and Instagram usernames',
               'Only if you add them. They are shown only to people you both chose to share with.',
+            ],
+            [
+              'Your Match handle',
+              'Only if you choose one. It is shown only to people you both chose to share with, and lets them call you back on Match while it is open. It isn’t linked to your Deck username or GameID, and nobody can search for it.',
             ],
             [
               'Call records',
@@ -339,7 +343,7 @@ export const MATCH_TERMS: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'Once usernames are shared, what happens on X or Instagram is between you and the other person, under those platforms’ own rules. Take care when meeting someone in person: meet in a public place and tell a friend where you’ll be.',
+          text: 'Once you have shared Match handles, either of you can call the other back while Match is open; the other can decline, and blocking or reporting stops it for good. Once X or Instagram usernames are shared, what happens there is between you and the other person, under those platforms’ own rules. Take care when meeting someone in person: meet in a public place and tell a friend where you’ll be.',
         },
       ],
     },

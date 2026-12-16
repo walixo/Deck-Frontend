@@ -45,6 +45,24 @@ export const linksFor = (handles: MatchHandles) =>
       href: SITES[site].url(encodeURIComponent(handles[site])),
     }));
 
+/** Whether someone has any way to carry on after a call. */
+export const canShare = (handles: MatchHandles) =>
+  Boolean(handles.handle || handles.x || handles.instagram);
+
+/** What sharing gives away, for the button: "Match handle & X". */
+export const sharedNames = (handles: MatchHandles) =>
+  [handles.handle ? 'Match handle' : '', ...linksFor(handles).map((l) => SITES[l.site].name)]
+    .filter(Boolean)
+    .join(' & ');
+
+/** The same rule the server keeps for a Match handle, as the form's words. */
+export function matchHandleProblem(handle: string): string | null {
+  if (!handle) return null;
+  if (!/^[a-z0-9][a-z0-9_.]{2,23}$/.test(handle) || handle.includes('..'))
+    return 'Match handles are 3–24 lowercase letters, numbers, dots or underscores, starting with a letter or number.';
+  return null;
+}
+
 /** What a gift bar for one call shows of the payment under way. */
 export function giftPending(pending: string | null, callId: string): MatchGift | 'other' | null {
   if (!pending) return null;

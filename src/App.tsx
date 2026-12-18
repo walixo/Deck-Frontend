@@ -143,6 +143,7 @@ const AdminGames = lazyNamed(() => import('@/pages/admin/AdminGames'), 'AdminGam
 const AdminChallenges = lazyNamed(() => import('@/pages/admin/AdminChallenges'), 'AdminChallenges');
 const AdminMatch = lazyNamed(() => import('@/pages/admin/AdminMatch'), 'AdminMatch');
 const AdminSite = lazyNamed(() => import('@/pages/admin/AdminSite'), 'AdminSite');
+const AdminTv = lazyNamed(() => import('@/pages/admin/AdminTv'), 'AdminTv');
 const AdminAds = lazyNamed(() => import('@/pages/admin/AdminAds'), 'AdminAds');
 const AdminImports = lazyNamed(() => import('@/pages/admin/AdminImports'), 'AdminImports');
 const AdminAudit = lazyNamed(() => import('@/pages/admin/AdminAudit'), 'AdminAudit');
@@ -334,6 +335,7 @@ export function App() {
           <Route path="challenges" element={<AdminChallenges />} />
           <Route path="match" element={<AdminMatch />} />
           <Route path="site" element={<AdminSite />} />
+          <Route path="tv" element={<AdminTv />} />
           <Route path="ads" element={<AdminAds />} />
           <Route path="imports" element={<AdminImports />} />
           <Route path="audit" element={<AdminAudit />} />

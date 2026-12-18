@@ -11,6 +11,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { App } from './App';
 import { GamesApp } from './games/GamesApp';
 import { VaultApp } from './vault/VaultApp';
+import { TvApp } from './tv/TvApp';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ConsentProvider } from '@/context/ConsentContext';
@@ -26,7 +27,7 @@ import { installClickSound } from './lib/sound';
  * Which site this is — see `lib/host`, which is where the hostnames live.
  *
  * Match is its own world with its own visual language, so it takes none of
- * Deck's providers and mounts itself. Vault and Deck Games are Deck's own
+ * Deck's providers and mounts itself. Vault, Deck Games and Deck TV are Deck's own
  * products on their own domains: they wear the design system, sign people in
  * with a Deck account and want the query client, the theme and the session.
  * They swap the route tree underneath those and nothing else — duplicating the
@@ -77,7 +78,15 @@ if (isMatch) {
               <BrowserRouter>
                 <AuthProvider>
                   <CartProvider>
-                    {APP === 'vault' ? <VaultApp /> : APP === 'games' ? <GamesApp /> : <App />}
+                    {APP === 'vault' ? (
+                      <VaultApp />
+                    ) : APP === 'games' ? (
+                      <GamesApp />
+                    ) : APP === 'tv' ? (
+                      <TvApp />
+                    ) : (
+                      <App />
+                    )}
                     <Analytics />
                   </CartProvider>
                 </AuthProvider>

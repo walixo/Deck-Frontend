@@ -1,7 +1,7 @@
 /**
  * Deck's sibling sites.
  *
- * Match, Vault and Deck Games are served by this same deployment under their
+ * Match, Vault, Deck Games and Deck TV are served by this same deployment under their
  * own hostnames, so a link to one from Deck has to be a real navigation to
  * another origin rather than a router link — see `lib/host` for the other half
  * of this, which decides which site a given hostname is.
@@ -19,6 +19,7 @@ function sibling(prefix: string): string {
 export const matchUrl = (): string => sibling('match');
 export const vaultUrl = (): string => sibling('vault');
 export const gamesUrl = (): string => sibling('game');
+export const tvUrl = (): string => sibling('tv');
 
 /**
  * A path on a sibling site, from wherever you happen to be.

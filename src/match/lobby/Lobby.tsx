@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { MorphShape } from '@/components/deckgames/MorphShape';
 import { cn } from '@/lib/utils';
-import { naira } from '../credit';
 import { isIOS } from '../device';
 import { DatesSection } from '../dates';
 import { RecapCard } from '../habits';
@@ -26,6 +25,7 @@ import type {
   Online,
 } from '../matchApi';
 import { Countdown } from './Countdown';
+import { LobbyTiles } from './LobbyTiles';
 import { WalletDrawer } from './WalletDrawer';
 import { YouDrawer } from './YouDrawer';
 
@@ -119,6 +119,13 @@ export function Lobby({
   onNotice: (text: string) => void;
 }) {
   const [drawer, setDrawer] = useState<'wallet' | 'you' | null>(null);
+  const [walletAt, setWalletAt] = useState<'usage' | 'invite'>();
+  const datesSection = useRef<HTMLDivElement>(null);
+  /* The tiles sit well down the lobby, so a drawer opens from its own top
+     rather than at the lobby's scroll. The wallet then moves to a card if asked. */
+  useLayoutEffect(() => {
+    if (drawer) window.scrollTo(0, 0);
+  }, [drawer]);
   const them = other(profile.gender);
   const plus = Boolean(wallet?.plusUntil ?? profile.plusUntil);
   /* The Match+ hour after closing counts as open, for members. */
@@ -137,6 +144,7 @@ export function Lobby({
   if (drawer === 'wallet' && wallet) {
     return (
       <WalletDrawer
+        at={walletAt}
         wallet={wallet}
         profile={profile}
         pending={pending}
@@ -256,13 +264,17 @@ export function Lobby({
           screen is for; it hides itself until there is one to show. */}
       {recap && <RecapCard recap={recap} />}
 
-      <DatesSection
-        dates={dates}
-        busy={dateBusy}
-        onPlan={onPlanDate}
-        onAccept={onAcceptDate}
-        onCancel={onCancelDate}
-      />
+      {dates.length > 0 && (
+        <div ref={datesSection}>
+          <DatesSection
+            dates={dates}
+            busy={dateBusy}
+            onPlan={onPlanDate}
+            onAccept={onAcceptDate}
+            onCancel={onCancelDate}
+          />
+        </div>
+      )}
 
       {matches.length > 0 && (
         <section>
@@ -315,58 +327,24 @@ export function Lobby({
         </section>
       )}
 
-      {/* The two doors. Quieter than a lobby card on purpose: they are the way
-          to the rest of Match, not part of tonight. */}
-      <div className="space-y-2">
-        {wallet && (
-          <DoorRow
-            name="Wallet"
-            note="Credit, Match+, gift cards"
-            value={naira(wallet.creditMinor)}
-            onOpen={() => setDrawer('wallet')}
-          />
-        )}
-        <DoorRow
-          name="You"
-          note="About you, socials, country, sign out"
-          onOpen={() => setDrawer('you')}
-        />
-      </div>
+      {/* The rest of Match, below tonight and the people you met. */}
+      <LobbyTiles
+        profile={profile}
+        wallet={wallet}
+        plus={plus}
+        dates={dates}
+        invite={invite}
+        onWallet={(at) => {
+          setWalletAt(at);
+          setDrawer('wallet');
+        }}
+        onYou={() => setDrawer('you')}
+        onDates={() =>
+          datesSection.current
+            ? datesSection.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            : onNotice('After a full call, tap “Go on a date”. If they do too, you plan it here.')
+        }
+      />
     </div>
-  );
-}
-
-function DoorRow({
-  name,
-  note,
-  value,
-  onOpen,
-}: {
-  name: string;
-  note: string;
-  value?: string;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center justify-between gap-3 rounded-[18px] border border-white/10 bg-white/[0.03] px-4 py-3.5 text-left transition-colors hover:border-white/20 hover:bg-white/[0.06]"
-    >
-      <span className="min-w-0">
-        <span className="block text-[15px] font-medium">{name}</span>
-        <span className="mt-0.5 block text-[13px] text-white/50">{note}</span>
-      </span>
-      <span className="flex shrink-0 items-center gap-2.5">
-        {value && (
-          <span className="font-mono text-[26px] font-bold tabular-nums tracking-[-0.03em] text-white">
-            {value}
-          </span>
-        )}
-        <span aria-hidden="true" className="text-white/35">
-          ›
-        </span>
-      </span>
-    </button>
   );
 }

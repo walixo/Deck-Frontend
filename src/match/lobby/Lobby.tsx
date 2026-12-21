@@ -3,6 +3,7 @@ import { MorphShape } from '@/components/deckgames/MorphShape';
 import { cn } from '@/lib/utils';
 import { naira } from '../credit';
 import { isIOS } from '../device';
+import { DatesSection } from '../dates';
 import { RecapCard } from '../habits';
 import { EntryCard, GiftBar, TonightBanner, VerifiedMark } from '../money';
 import { OpenLink } from '../parts';
@@ -14,6 +15,7 @@ import type {
   MatchGift,
   MatchGiftCard,
   MatchGiftCards,
+  MatchDate,
   MatchHandles,
   MatchInvite,
   MatchMatch,
@@ -51,6 +53,11 @@ export function Lobby({
   onFind,
   onCallBack,
   ringing,
+  dates,
+  dateBusy,
+  onPlanDate,
+  onAcceptDate,
+  onCancelDate,
   onSaveHandles,
   onTogglePings,
   onRequestSection,
@@ -83,6 +90,12 @@ export function Lobby({
   onCallBack: (match: MatchMatch) => void;
   /** A call back is ringing, either way: no second one from here. */
   ringing: boolean;
+  dates: MatchDate[];
+  /** The date with an action under way. */
+  dateBusy: string | null;
+  onPlanDate: (date: MatchDate) => void;
+  onAcceptDate: (date: MatchDate) => void;
+  onCancelDate: (date: MatchDate) => void;
   onSaveHandles: (handles: MatchHandles) => Promise<boolean>;
   onTogglePings: () => void;
   onRequestSection: (note: string) => Promise<boolean>;
@@ -236,6 +249,14 @@ export function Lobby({
       {/* The streak is a reason to come back tonight, which is what this
           screen is for; it hides itself until there is one to show. */}
       {recap && <RecapCard recap={recap} />}
+
+      <DatesSection
+        dates={dates}
+        busy={dateBusy}
+        onPlan={onPlanDate}
+        onAccept={onAcceptDate}
+        onCancel={onCancelDate}
+      />
 
       {matches.length > 0 && (
         <section>

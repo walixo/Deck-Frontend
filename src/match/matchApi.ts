@@ -38,6 +38,31 @@ export interface MatchRing {
 
 export type MatchRingEnd = 'answered' | 'declined' | 'cancelled' | 'missed';
 
+export type MatchDateKind = 'coffee' | 'food' | 'drinks' | 'walk' | 'activity';
+
+/** A day (YYYY-MM-DD), a time (HH:MM) and a kind of place, all Lagos time; the place is optional. */
+export interface MatchDatePlan {
+  day: string;
+  time: string;
+  kind: MatchDateKind;
+  place: string;
+}
+
+/**
+ * An in-person date two people both wanted after a call. While `planning`,
+ * the plan on the table (if any) waits for whoever didn't propose it.
+ */
+export interface MatchDate {
+  id: string;
+  callId: string;
+  status: 'planning' | 'set' | 'cancelled';
+  /** Their Match handle, or empty if they haven't chosen one. */
+  them: { handle: string; verified: boolean };
+  plan: (MatchDatePlan & { mine: boolean }) | null;
+  cancelledByMe: boolean | null;
+  createdAt: string;
+}
+
 export interface MatchProfile extends MatchHandles {
   gender: Gender;
   bannedUntil: string | null;
@@ -289,7 +314,8 @@ export type MatchEvent =
   | 'again'
   | 'invite'
   | 'ring'
-  | 'ring-ended';
+  | 'ring-ended'
+  | 'date';
 
 export const matchApi = {
   online: () => request<Online>('get', '/match/online'),
@@ -317,6 +343,13 @@ export const matchApi = {
   answer: (ringId: string) => request<{ answered: true }>('post', `/match/rings/${ringId}/answer`),
   decline: (ringId: string) => request('post', `/match/rings/${ringId}/decline`),
   hangUpRing: (ringId: string) => request('delete', `/match/rings/${ringId}`),
+  /** "Go on a date" after a full call — mutual only if they tapped it too. */
+  wantDate: (callId: string) => request<{ mutual: boolean }>('post', `/match/calls/${callId}/date`),
+  dates: () => request<MatchDate[]>('get', '/match/dates'),
+  planDate: (dateId: string, plan: MatchDatePlan) =>
+    request<MatchDate>('post', `/match/dates/${dateId}/plan`, plan),
+  acceptDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/accept`),
+  cancelDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/cancel`),
   queue: () => request<{ position: number }>('post', '/match/queue'),
   unqueue: () => request<{ left: boolean }>('delete', '/match/queue'),
   signal: (callId: string, data: Record<string, unknown>) =>

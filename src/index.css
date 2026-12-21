@@ -281,6 +281,23 @@
   }
 }
 
+/* Match's floating conversation ideas: in, a slow drift up, out. Reduced
+   motion skips it — the component shows a still idea instead. */
+@keyframes idea-drift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 14px) scale(0.96);
+  }
+  14%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift-x, 0px), -30px) scale(1);
+  }
+}
+
 @keyframes slide-up {
   from {
     opacity: 0;

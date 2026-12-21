@@ -38,6 +38,31 @@ export interface MatchRing {
 
 export type MatchRingEnd = 'answered' | 'declined' | 'cancelled' | 'missed';
 
+export type MatchDateKind = 'coffee' | 'food' | 'drinks' | 'walk' | 'activity';
+
+/** A day (YYYY-MM-DD), a time (HH:MM) and a kind of place, all Lagos time; the place is optional. */
+export interface MatchDatePlan {
+  day: string;
+  time: string;
+  kind: MatchDateKind;
+  place: string;
+}
+
+/**
+ * An in-person date two people both wanted after a call. While `planning`,
+ * the plan on the table (if any) waits for whoever didn't propose it.
+ */
+export interface MatchDate {
+  id: string;
+  callId: string;
+  status: 'planning' | 'set' | 'cancelled';
+  /** Their Match handle, or empty if they haven't chosen one. */
+  them: { handle: string; verified: boolean };
+  plan: (MatchDatePlan & { mine: boolean }) | null;
+  cancelledByMe: boolean | null;
+  createdAt: string;
+}
+
 export interface MatchProfile extends MatchHandles {
   gender: Gender;
   bannedUntil: string | null;
@@ -61,6 +86,14 @@ export interface MatchProfile extends MatchHandles {
   /** One line about themselves, up to 160 characters. */
   bio: string;
   streak: MatchStreak;
+  emailAlerts: MatchEmailAlerts;
+}
+
+/** Which emails they get: date updates, missed call backs, "Match opens tonight". */
+export interface MatchEmailAlerts {
+  dates: boolean;
+  calls: boolean;
+  nightly: boolean;
 }
 
 /** What the lobby can change on a profile, a piece at a time. */
@@ -70,6 +103,7 @@ export interface MatchSettingChange {
   age?: number;
   city?: string;
   bio?: string;
+  emailAlerts?: Partial<MatchEmailAlerts>;
 }
 
 /** Age, city and bio: asked at setup, changeable from the You drawer. */
@@ -165,6 +199,26 @@ export interface MatchWallet {
   /** False only where payments are switched off. */
   payments: boolean;
   ledger: { kind: string; amountMinor: number; note: string; at: string }[];
+}
+
+export type MatchSpendPeriod = 'month' | 'last' | 'week';
+export type MatchSpendGroup = 'calls' | 'gifts' | 'plus' | 'nights';
+
+/** Where their credit went over a period, for the Wallet's usage card. Kobo throughout. */
+export interface MatchSpending {
+  period: MatchSpendPeriod;
+  spentMinor: number;
+  creditMinor: number;
+  groups: { group: MatchSpendGroup; minor: number }[];
+  /** One per night of the period, oldest first; `future` for nights still to come. */
+  nights: { day: string; minor: number; future: boolean }[];
+  /** Over the nights something was spent. */
+  avgMinor: number;
+  calls: number;
+  matches: number;
+  streak: number;
+  /** Days of Match+ left, rounded up; null when not a member. */
+  plusDaysLeft: number | null;
 }
 
 /** A gift card on sale: credit, or days of Match+. */
@@ -289,7 +343,8 @@ export type MatchEvent =
   | 'again'
   | 'invite'
   | 'ring'
-  | 'ring-ended';
+  | 'ring-ended'
+  | 'date';
 
 export const matchApi = {
   online: () => request<Online>('get', '/match/online'),
@@ -317,6 +372,13 @@ export const matchApi = {
   answer: (ringId: string) => request<{ answered: true }>('post', `/match/rings/${ringId}/answer`),
   decline: (ringId: string) => request('post', `/match/rings/${ringId}/decline`),
   hangUpRing: (ringId: string) => request('delete', `/match/rings/${ringId}`),
+  /** "Go on a date" after a full call — mutual only if they tapped it too. */
+  wantDate: (callId: string) => request<{ mutual: boolean }>('post', `/match/calls/${callId}/date`),
+  dates: () => request<MatchDate[]>('get', '/match/dates'),
+  planDate: (dateId: string, plan: MatchDatePlan) =>
+    request<MatchDate>('post', `/match/dates/${dateId}/plan`, plan),
+  acceptDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/accept`),
+  cancelDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/cancel`),
   queue: () => request<{ position: number }>('post', '/match/queue'),
   unqueue: () => request<{ left: boolean }>('delete', '/match/queue'),
   signal: (callId: string, data: Record<string, unknown>) =>
@@ -352,6 +414,8 @@ export const matchApi = {
       gift,
     }),
   wallet: () => request<MatchWallet>('get', '/match/wallet'),
+  spending: (period: MatchSpendPeriod) =>
+    request<MatchSpending>('get', `/match/wallet/spending?period=${period}`),
   topup: (amountMinor: number) =>
     request<{
       reference: string;

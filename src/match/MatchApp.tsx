@@ -22,6 +22,8 @@ import {
   type MatchMatch,
   type MatchRing,
   type MatchRingEnd,
+  type MatchDate,
+  type MatchDatePlan,
   type MatchWallet,
   type MatchProfile,
   type MatchAbout,
@@ -39,6 +41,8 @@ import {
   pendingRedeemCode,
 } from './credit';
 import { AgainButton, PromptCard } from './habits';
+import { DateButton, DatePlanner } from './dates';
+import { FloatingIdeas } from './ideas';
 import { GiftCardBuySheet, GiftCardShowSheet, RedeemSheet } from './giftcards';
 import { BrandCardShowSheet, BrandCardsSheet } from './brandcards';
 import {
@@ -233,6 +237,11 @@ export function MatchApp({
   /* "Talk again" for the call that just ended: said by this person, and by both. */
   const [again, setAgain] = useState({ said: false, mutual: false });
   const [invite, setInvite] = useState<MatchInvite | null>(null);
+  /* "Go on a date" for the call that just ended: asked by this person, and by both. */
+  const [dateAsk, setDateAsk] = useState({ said: false, mutual: false });
+  const [dates, setDates] = useState<MatchDate[]>([]);
+  /* The date whose plan is being written, in the planner sheet. */
+  const [planning, setPlanning] = useState<MatchDate | null>(null);
   /* A call back ringing, either way, with when it stops on this device's clock. */
   const [ring, setRing] = useState<(MatchRing & { until: number }) | null>(null);
   const [recap, setRecap] = useState<MatchRecap | null>(null);
@@ -259,6 +268,13 @@ export function MatchApp({
     void matchApi
       .matches()
       .then(setMatches)
+      .catch(() => undefined);
+  }, []);
+
+  const refreshDates = useCallback(() => {
+    void matchApi
+      .dates()
+      .then(setDates)
       .catch(() => undefined);
   }, []);
 
@@ -438,6 +454,7 @@ export function MatchApp({
           againUntil: end.againUntil ? end.againUntil - skew : 0,
         });
         setAgain({ said: false, mutual: false });
+        setDateAsk({ said: false, mutual: false });
         setShared(false);
         setRevealed(null);
         setCallGifts([]);
@@ -501,6 +518,13 @@ export function MatchApp({
         );
         break;
       }
+      case 'date': {
+        const note = raw as { dateId: string; callId?: string; title: string; body: string };
+        if (note.callId && ended?.callId === note.callId) setDateAsk({ said: true, mutual: true });
+        setNotice(`${note.title} — ${note.body}`);
+        refreshDates();
+        break;
+      }
       case 'invite': {
         const bonus = raw as { message: string };
         setNotice(`🎉 ${bonus.message}`);
@@ -539,12 +563,21 @@ export function MatchApp({
       setScreen('lobby');
       openLine();
       refreshMatches();
+      refreshDates();
       refreshWallet();
       refreshGiftCards();
       refreshBrandCards();
       refreshInvite();
     },
-    [openLine, refreshMatches, refreshWallet, refreshGiftCards, refreshBrandCards, refreshInvite],
+    [
+      openLine,
+      refreshMatches,
+      refreshDates,
+      refreshWallet,
+      refreshGiftCards,
+      refreshBrandCards,
+      refreshInvite,
+    ],
   );
 
   /* The streak and the evening's numbers, fresh each time the lobby shows. */
@@ -758,6 +791,77 @@ export function MatchApp({
       if (mutual) refreshRecap();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not save that.');
+    } finally {
+      setPending(null);
+    }
+  };
+
+  /** "Go on a date" — they only hear of it if they tapped it too. */
+  const askDate = async () => {
+    if (!ended) return;
+    setPending('date');
+    try {
+      const { mutual } = await matchApi.wantDate(ended.callId);
+      setDateAsk({ said: true, mutual });
+      if (mutual) refreshDates();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not save that.');
+    } finally {
+      setPending(null);
+    }
+  };
+
+  /** Opens the planner for the date that came from this call. */
+  const planDateFor = async (callId: string) => {
+    const found =
+      dates.find((date) => date.callId === callId) ??
+      (await matchApi.dates().catch(() => [] as MatchDate[])).find(
+        (date) => date.callId === callId,
+      );
+    if (found) setPlanning(found);
+    else setNotice('Your date is in the lobby under Your dates.');
+  };
+
+  /** Sends a plan; null when it went, or what to fix. */
+  const sendPlan = async (plan: MatchDatePlan): Promise<string | null> => {
+    if (!planning) return null;
+    try {
+      await matchApi.planDate(planning.id, plan);
+      setPlanning(null);
+      setNotice('Sent — they’ll accept it or suggest another.');
+      refreshDates();
+      return null;
+    } catch (error) {
+      return error instanceof RequestError
+        ? (error.fieldError('day') ??
+            error.fieldError('time') ??
+            error.fieldError('place') ??
+            error.message)
+        : 'Could not send that.';
+    }
+  };
+
+  const acceptDate = async (date: MatchDate) => {
+    setPending(`date:${date.id}`);
+    try {
+      await matchApi.acceptDate(date.id);
+      setNotice('It’s a date 💘 Stay safe — meet somewhere public.');
+      refreshDates();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not accept that.');
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const cancelDate = async (date: MatchDate) => {
+    if (!window.confirm('Call off this date? They’ll be told it’s off — no reason given.')) return;
+    setPending(`date:${date.id}`);
+    try {
+      await matchApi.cancelDate(date.id);
+      refreshDates();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not call that off.');
     } finally {
       setPending(null);
     }
@@ -1134,6 +1238,11 @@ export function MatchApp({
         onFind={find}
         onCallBack={callBack}
         ringing={Boolean(ring)}
+        dates={dates}
+        dateBusy={pending?.startsWith('date:') ? pending.slice(5) : null}
+        onPlanDate={setPlanning}
+        onAcceptDate={(date) => void acceptDate(date)}
+        onCancelDate={(date) => void cancelDate(date)}
         onSaveHandles={saveHandles}
         onTogglePings={togglePings}
         onRequestSection={requestSection}
@@ -1207,6 +1316,10 @@ export function MatchApp({
         again={again}
         againBusy={pending === 'again'}
         onAgain={() => void sayAgain()}
+        dateAsk={dateAsk}
+        dateBusy={pending === 'date'}
+        onDate={() => void askDate()}
+        onPlanDate={() => void planDateFor(ended.callId)}
         onShare={share}
         onSaveHandles={saveHandles}
         onNext={find}
@@ -1224,6 +1337,9 @@ export function MatchApp({
       <Toast notice={notice} onDone={clearNotice} />
       {reporting && <ReportSheet onReport={report} onClose={() => setReporting(false)} />}
       {ring && <RingSheet ring={ring} onAnswer={answerRing} onEnd={endRing} />}
+      {planning && (
+        <DatePlanner date={planning} onSave={sendPlan} onClose={() => setPlanning(null)} />
+      )}
       {buyingGiftCard && giftCards && (
         <GiftCardBuySheet
           data={giftCards}
@@ -1735,6 +1851,8 @@ function Live({
   const flash = time.flash && now - time.flash.at < 4000 ? time.flash.text : null;
   return (
     <div className="text-center">
+      {/* Ideas to talk about, floating up while the call is on. Each side gets its own. */}
+      <FloatingIdeas seed={`${call.callId}:${call.caller ? 'a' : 'b'}`} />
       {/* The voices, ringed by the free time left. */}
       <div className="relative mx-auto size-[min(17rem,72vw)]">
         <svg
@@ -1872,6 +1990,10 @@ function After({
   onGift,
   again,
   againBusy,
+  dateAsk,
+  dateBusy,
+  onDate,
+  onPlanDate,
   onAgain,
   onShare,
   onSaveHandles,
@@ -1890,6 +2012,10 @@ function After({
   onGift: (gift: MatchGift) => void;
   again: { said: boolean; mutual: boolean };
   againBusy: boolean;
+  dateAsk: { said: boolean; mutual: boolean };
+  dateBusy: boolean;
+  onDate: () => void;
+  onPlanDate: () => void;
   onAgain: () => void;
   onShare: () => void;
   onSaveHandles: (handles: MatchHandles) => Promise<boolean>;
@@ -1987,6 +2113,17 @@ function After({
 
       {(again.said || again.mutual || now < ended.againUntil) && (
         <AgainButton said={again.said} mutual={again.mutual} busy={againBusy} onSay={onAgain} />
+      )}
+
+      {/* A date: only after a full call, while the share window is open. */}
+      {ended.reason === 'time' && (dateAsk.said || dateAsk.mutual || now < ended.shareUntil) && (
+        <DateButton
+          said={dateAsk.said}
+          mutual={dateAsk.mutual}
+          busy={dateBusy}
+          onSay={onDate}
+          onPlan={onPlanDate}
+        />
       )}
 
       <div className="mt-10 flex flex-wrap justify-center gap-3">

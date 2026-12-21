@@ -349,6 +349,10 @@ Replies never carry a rating — a rating applies to the product, not to another
 | POST | `/api/gameid/oauth/token` | client | OAuth 2.0 token endpoint (authorization_code + PKCE, refresh_token) |
 | GET | `/api/gameid/oauth/userinfo` | Bearer | OIDC userinfo |
 | GET | `/.well-known/openid-configuration` | — | OIDC discovery (rewritten to the API) |
+| GET | `/api/tv/now` | — | Deck TV: what is on air, how far in, and when to ask again |
+| GET | `/api/tv/guide?from&to` | — | Deck TV: airings in a window (up to eight days) |
+| CRUD | `/api/tv/admin/*` | staff | Deck TV: shows, episodes (Stream upload, import or link), weekly grid, one-off airings |
+| POST | `/api/tv/stream/webhook` | signature | Cloudflare Stream webhook (raw body) |
 | GET | `/api/health` | Liveness check |
 
 ## Design system

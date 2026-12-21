@@ -15,6 +15,7 @@ import {
   MegaphoneIcon,
   Squares2X2Icon,
   SquaresPlusIcon,
+  TvIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import { Suspense, useEffect, useState } from 'react';
@@ -72,6 +73,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { to: '/admin/games', label: 'Games', icon: PuzzlePieceIcon },
       { to: '/admin/challenges', label: 'Circuit challenges', icon: CpuChipIcon },
       { to: '/admin/match', label: 'Match', icon: HeartIcon },
+      { to: '/admin/tv', label: 'Deck TV', icon: TvIcon },
     ],
   },
   {

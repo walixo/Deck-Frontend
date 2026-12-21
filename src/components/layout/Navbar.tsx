@@ -6,7 +6,7 @@ import { useCart } from '@/hooks/useCart';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { useLaunches } from '@/hooks/useSite';
-import { gamesUrl, matchUrl, vaultUrl } from '@/lib/siblings';
+import { gamesUrl, matchUrl, tvUrl, vaultUrl } from '@/lib/siblings';
 import { cn, profilePath } from '@/lib/utils';
 import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
@@ -58,6 +58,7 @@ const NAV_LINKS: NavItem[] = [
   { to: 'games', label: 'Games', external: gamesUrl },
   { to: 'match', label: 'Match', external: matchUrl },
   { to: 'vault', label: 'Vault', external: vaultUrl },
+  { to: 'tv', label: 'TV', external: tvUrl },
   { to: '/forum', label: 'Forum' },
   {
     to: '/shop',

@@ -1,19 +1,19 @@
 /**
  * Which of Deck's sites this bundle is serving.
  *
- * One deployment answers for four hostnames — Deck itself, Match, Vault and
- * Deck Games — because they share a design system, a session, an API and most
+ * One deployment answers for five hostnames — Deck itself, Match, Vault, Deck
+ * Games and Deck TV — because they share a design system, a session, an API and most
  * of their components. Four builds of the same code would only mean four
  * things to deploy and four chances to deploy three of them. The hostname
  * picks the route tree; everything underneath is the same bundle.
  *
- * `?app=vault` and `?app=games` are the development door. `vault.localhost`
+ * `?app=vault`, `?app=games` and `?app=tv` are the development door. `vault.localhost`
  * works in most browsers but not all, and a demo should not rest on which one
  * is open. The choice is remembered for the tab so a router navigation does
  * not drop it, and `?app=deck` gets you back out.
  */
 
-export type DeckApp = 'deck' | 'match' | 'vault' | 'games';
+export type DeckApp = 'deck' | 'match' | 'vault' | 'games' | 'tv';
 
 /** Deck proper, which none of the subdomains route. */
 export const DECK_ORIGIN = 'https://onedeck.africa';
@@ -22,6 +22,7 @@ const SUBDOMAIN: [string, DeckApp][] = [
   ['match.', 'match'],
   ['vault.', 'vault'],
   ['game.', 'games'],
+  ['tv.', 'tv'],
 ];
 
 const DOOR_KEY = 'deck-app';
@@ -38,12 +39,14 @@ function fromQuery(): DeckApp | null {
       sessionStorage.removeItem(DOOR_KEY);
       return null;
     }
-    if (asked === 'vault' || asked === 'games') {
+    if (asked === 'vault' || asked === 'games' || asked === 'tv') {
       sessionStorage.setItem(DOOR_KEY, asked);
       return asked;
     }
     const remembered = sessionStorage.getItem(DOOR_KEY);
-    return remembered === 'vault' || remembered === 'games' ? remembered : null;
+    return remembered === 'vault' || remembered === 'games' || remembered === 'tv'
+      ? remembered
+      : null;
   } catch {
     /* Private mode, or storage refused. The hostname still decides. */
     return null;

@@ -8,6 +8,7 @@ import {
   type MatchHandles,
   type MatchProfile,
   type MatchSettingChange,
+  type MatchEmailAlerts,
   type Online,
 } from './matchApi';
 import { SITES, aboutProblem, matchHandleProblem, other, plural, type Site } from './util';
@@ -231,6 +232,62 @@ export function PingCard({
           )}
         />
       </button>
+    </section>
+  );
+}
+
+const EMAIL_ALERTS: { key: keyof MatchEmailAlerts; name: string; line: string }[] = [
+  { key: 'dates', name: 'Date updates', line: 'A plan suggested, accepted or called off.' },
+  { key: 'calls', name: 'Missed call backs', line: 'A match called you and you weren’t on.' },
+  { key: 'nightly', name: 'Match opens tonight', line: 'Before 8pm, if you’ve been on lately.' },
+];
+
+/** Email alerts: three switches. Sent only while you're away from Match. */
+export function EmailAlertsCard({
+  profile,
+  onSave,
+}: {
+  profile: MatchProfile;
+  onSave: (change: MatchSettingChange) => Promise<boolean>;
+}) {
+  const alerts = profile.emailAlerts ?? { dates: true, calls: true, nightly: true };
+  return (
+    <section className={CARD}>
+      <p className={LABEL}>Email alerts</p>
+      <p className="mt-1 text-[13px] text-white/50">
+        Only while you’re away from Match. Every email has a one-tap way out.
+      </p>
+      <ul className="mt-3 divide-y divide-white/[0.07]">
+        {EMAIL_ALERTS.map(({ key, name, line }) => {
+          const on = alerts[key];
+          return (
+            <li key={key} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <p className="text-[15px] font-medium">{name}</p>
+                <p className="mt-0.5 text-[13px] text-white/50">{line}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={name}
+                onClick={() => void onSave({ emailAlerts: { [key]: !on } })}
+                className={cn(
+                  'relative h-8 w-[52px] shrink-0 rounded-full transition-colors',
+                  on ? LOVE : 'bg-white/[0.12]',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute top-1 size-6 rounded-full bg-[#f4f2ee] shadow-[0_2px_8px_rgb(0_0_0_/_0.3)] transition-[left]',
+                    on ? 'left-6' : 'left-1',
+                  )}
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

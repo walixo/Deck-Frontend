@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CountryCard } from '../money';
-import { AboutCard, HandlesEditor, InstallCard, PingCard, SectionCard } from '../parts';
+import {
+  AboutCard,
+  EmailAlertsCard,
+  HandlesEditor,
+  InstallCard,
+  PingCard,
+  SectionCard,
+} from '../parts';
 import { SITES, linksFor } from '../util';
 import { CARD, LABEL, LINK, QUIET } from '../styles';
 import type { MatchHandles, MatchProfile, MatchSettingChange, Online } from '../matchApi';
@@ -10,7 +17,7 @@ import { DrawerHeader } from './DrawerHeader';
 /**
  * Who you are here, and the handful of things you set once.
  *
- * Age, city and bio, socials, country, pings, which side you are on, adding Match to the home
+ * Age, city and bio, socials, country, pings, email alerts, which side you are on, adding Match to the home
  * screen, and signing out. All of it was on the lobby, permanently, between the credit balance
  * and the gift cards — five cards that most people touch once and never again,
  * sharing a visual register with "Find someone".
@@ -91,6 +98,7 @@ export function YouDrawer({
       </section>
 
       <PingCard online={online} profile={profile} onToggle={onTogglePings} />
+      <EmailAlertsCard profile={profile} onSave={onSaveSetting} />
       <CountryCard
         key={profile.country}
         country={profile.country}

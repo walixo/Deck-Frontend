@@ -86,6 +86,14 @@ export interface MatchProfile extends MatchHandles {
   /** One line about themselves, up to 160 characters. */
   bio: string;
   streak: MatchStreak;
+  emailAlerts: MatchEmailAlerts;
+}
+
+/** Which emails they get: date updates, missed call backs, "Match opens tonight". */
+export interface MatchEmailAlerts {
+  dates: boolean;
+  calls: boolean;
+  nightly: boolean;
 }
 
 /** What the lobby can change on a profile, a piece at a time. */
@@ -95,6 +103,7 @@ export interface MatchSettingChange {
   age?: number;
   city?: string;
   bio?: string;
+  emailAlerts?: Partial<MatchEmailAlerts>;
 }
 
 /** Age, city and bio: asked at setup, changeable from the You drawer. */
@@ -190,6 +199,26 @@ export interface MatchWallet {
   /** False only where payments are switched off. */
   payments: boolean;
   ledger: { kind: string; amountMinor: number; note: string; at: string }[];
+}
+
+export type MatchSpendPeriod = 'month' | 'last' | 'week';
+export type MatchSpendGroup = 'calls' | 'gifts' | 'plus' | 'nights';
+
+/** Where their credit went over a period, for the Wallet's usage card. Kobo throughout. */
+export interface MatchSpending {
+  period: MatchSpendPeriod;
+  spentMinor: number;
+  creditMinor: number;
+  groups: { group: MatchSpendGroup; minor: number }[];
+  /** One per night of the period, oldest first; `future` for nights still to come. */
+  nights: { day: string; minor: number; future: boolean }[];
+  /** Over the nights something was spent. */
+  avgMinor: number;
+  calls: number;
+  matches: number;
+  streak: number;
+  /** Days of Match+ left, rounded up; null when not a member. */
+  plusDaysLeft: number | null;
 }
 
 /** A gift card on sale: credit, or days of Match+. */
@@ -385,6 +414,8 @@ export const matchApi = {
       gift,
     }),
   wallet: () => request<MatchWallet>('get', '/match/wallet'),
+  spending: (period: MatchSpendPeriod) =>
+    request<MatchSpending>('get', `/match/wallet/spending?period=${period}`),
   topup: (amountMinor: number) =>
     request<{
       reference: string;

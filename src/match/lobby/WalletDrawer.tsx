@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BillingCard, PlusCard, VerifyCard, WalletCard } from '../money';
 import { BrandCardsRow } from '../brandcards';
 import { GiftCardsCard } from '../giftcards';
@@ -17,6 +17,7 @@ import type {
 } from '../matchApi';
 import { PuffyIcon, type PuffyKind } from '../PuffyIcon';
 import { DrawerHeader } from './DrawerHeader';
+import { SpendingCard } from './SpendingCard';
 
 /**
  * Everything you can spend money on, one row each.
@@ -78,6 +79,7 @@ export function WalletDrawer({
   onNotice: (text: string) => void;
 }) {
   const [view, setView] = useState<View | null>(null);
+  const balance = useRef<HTMLDivElement>(null);
   const billing = profile.billing ?? 'second';
 
   const rows: {
@@ -173,7 +175,14 @@ export function WalletDrawer({
     <div className="space-y-6">
       <DrawerHeader title="Wallet" onBack={onBack} />
 
-      <WalletCard wallet={wallet} pending={pending} onTopUp={onTopUp} hero />
+      <div ref={balance} className="scroll-mt-6">
+        <WalletCard wallet={wallet} pending={pending} onTopUp={onTopUp} hero />
+      </div>
+
+      {/* Top up goes back to the balance's own amounts, rather than picking one. */}
+      <SpendingCard
+        onTopUp={() => balance.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      />
 
       <section>
         <p className={LABEL}>Spend it on</p>

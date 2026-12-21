@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BillingCard, PlusCard, VerifyCard, WalletCard } from '../money';
 import { BrandCardsRow } from '../brandcards';
 import { GiftCardsCard } from '../giftcards';
@@ -38,6 +38,7 @@ import { SpendingCard } from './SpendingCard';
 type View = 'plus' | 'time' | 'badge' | 'giftcards' | 'brands';
 
 export function WalletDrawer({
+  at,
   wallet,
   profile,
   pending,
@@ -58,6 +59,8 @@ export function WalletDrawer({
   invite,
   onNotice,
 }: {
+  /** The card to open at, when a lobby tile asked for one. */
+  at?: 'usage' | 'invite';
   wallet: MatchWallet;
   profile: MatchProfile;
   pending: string | null;
@@ -80,6 +83,12 @@ export function WalletDrawer({
 }) {
   const [view, setView] = useState<View | null>(null);
   const balance = useRef<HTMLDivElement>(null);
+  const usageCard = useRef<HTMLDivElement>(null);
+  const inviteCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const card = at === 'usage' ? usageCard : at === 'invite' ? inviteCard : null;
+    card?.current?.scrollIntoView({ block: 'center' });
+  }, [at]);
   const billing = profile.billing ?? 'second';
 
   const rows: {
@@ -180,9 +189,11 @@ export function WalletDrawer({
       </div>
 
       {/* Top up goes back to the balance's own amounts, rather than picking one. */}
-      <SpendingCard
-        onTopUp={() => balance.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-      />
+      <div ref={usageCard}>
+        <SpendingCard
+          onTopUp={() => balance.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
+      </div>
 
       <section>
         <p className={LABEL}>Spend it on</p>
@@ -197,7 +208,11 @@ export function WalletDrawer({
 
       {/* Here rather than on the lobby: it pays out in credit, and the
           lobby keeps to tonight. */}
-      {invite && <InviteCard invite={invite} onNotice={onNotice} />}
+      {invite && (
+        <div ref={inviteCard}>
+          <InviteCard invite={invite} onNotice={onNotice} />
+        </div>
+      )}
     </div>
   );
 }

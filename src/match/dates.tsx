@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { dayName, lagosDay, timeName } from './dateWords';
 import type { MatchDate, MatchDateKind, MatchDatePlan } from './matchApi';
 import { VerifiedMark } from './money';
 import { CARD, CHIP, EYEBROW, FIELD, LABEL, LINK, PRIMARY, QUIET } from './styles';
@@ -23,31 +24,6 @@ const KINDS: { kind: MatchDateKind; name: string; emoji: string }[] = [
 const PICKED = 'bg-[#ff5c8a]/85! text-white hover:bg-[#ff5c8a]/85!';
 const kindOf = (kind: MatchDateKind) => KINDS.find((entry) => entry.kind === kind)!;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const lagos = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', ...options });
-/** A Lagos date as YYYY-MM-DD, `days` from today. */
-const lagosDay = (days: number) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Lagos',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(Date.now() + days * DAY_MS);
-/** Noon on that Lagos day, as an instant, for formatting. */
-const noonOf = (day: string) => new Date(`${day}T12:00:00+01:00`);
-
-/** "Today", "Tomorrow" or "Sat 21 Dec". */
-function dayName(day: string): string {
-  if (day === lagosDay(0)) return 'Today';
-  if (day === lagosDay(1)) return 'Tomorrow';
-  return lagos({ weekday: 'short', day: 'numeric', month: 'short' }).format(noonOf(day));
-}
-/** "4pm", "4:30pm". */
-function timeName(time: string): string {
-  const [hour, minute] = time.split(':').map(Number);
-  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}${hour < 12 ? 'am' : 'pm'}`;
-}
 /** "Sat 21 Dec · 4pm · ☕ Coffee at Café Neo". */
 function planLine(plan: MatchDatePlan): string {
   const kind = kindOf(plan.kind);

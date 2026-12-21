@@ -231,7 +231,13 @@ export function Lobby({
           <p className={EYEBROW}>
             Opens {online ? timeOf(online.hours.opensAt) : '8pm'} · Lagos time
           </p>
-          {online && <Countdown to={online.hours.opensAt} />}
+          {online && (
+            /* The wait began at last night's close: tonight's close, a day back. */
+            <Countdown
+              to={online.hours.opensAt}
+              from={online.hours.closesAt - 24 * 60 * 60 * 1000}
+            />
+          )}
           <p className="mt-6 text-[15px] text-white/60">
             Match is live every night{' '}
             {online ? `${timeOf(online.hours.opensAt)}–${timeOf(online.hours.closesAt)}` : '8–11pm'}

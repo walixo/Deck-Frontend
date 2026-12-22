@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { AgeSlider, Switch } from './controls';
 import { isIOS, isInstalled, pushSupported, useInstallPrompt } from './device';
-import { CARD, FIELD, LABEL, LINK, LOVE, QUIET } from './styles';
+import { CARD, FIELD, LABEL, LINK, QUIET } from './styles';
 import {
   BIO_MAX,
   type MatchAbout,
@@ -34,7 +35,7 @@ export function MatchHandleInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <span className={cn('flex items-center', FIELD)}>
+    <span data-shape="" className={cn('flex items-center', FIELD)}>
       <span className="w-28 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-[#ff8fab]">
         Match
       </span>
@@ -71,7 +72,7 @@ export function HandleInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <span className={cn('flex items-center', FIELD)}>
+    <span data-shape="" className={cn('flex items-center', FIELD)}>
       <span className="w-28 shrink-0 pl-4 font-mono text-[12px] uppercase tracking-[0.12em] text-white/45">
         {SITES[site].name}
       </span>
@@ -214,24 +215,7 @@ export function PingCard({
           A notification when {them} come on — at most once a night.
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={profile.pings}
-        aria-label="Ping me when someone’s free"
-        onClick={onToggle}
-        className={cn(
-          'relative h-8 w-[52px] shrink-0 rounded-full transition-colors',
-          profile.pings ? LOVE : 'bg-white/[0.12]',
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-1 size-6 rounded-full bg-[#f4f2ee] shadow-[0_2px_8px_rgb(0_0_0_/_0.3)] transition-[left]',
-            profile.pings ? 'left-6' : 'left-1',
-          )}
-        />
-      </button>
+      <Switch on={profile.pings} label="Ping me when someone’s free" onToggle={onToggle} />
     </section>
   );
 }
@@ -266,24 +250,11 @@ export function EmailAlertsCard({
                 <p className="text-[15px] font-medium">{name}</p>
                 <p className="mt-0.5 text-[13px] text-white/50">{line}</p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on}
-                aria-label={name}
-                onClick={() => void onSave({ emailAlerts: { [key]: !on } })}
-                className={cn(
-                  'relative h-8 w-[52px] shrink-0 rounded-full transition-colors',
-                  on ? LOVE : 'bg-white/[0.12]',
-                )}
-              >
-                <span
-                  className={cn(
-                    'absolute top-1 size-6 rounded-full bg-[#f4f2ee] shadow-[0_2px_8px_rgb(0_0_0_/_0.3)] transition-[left]',
-                    on ? 'left-6' : 'left-1',
-                  )}
-                />
-              </button>
+              <Switch
+                on={on}
+                label={name}
+                onToggle={() => void onSave({ emailAlerts: { [key]: !on } })}
+              />
             </li>
           );
         })}
@@ -393,49 +364,35 @@ export function SectionCard({
   );
 }
 
-/** Age, city and a bio: the three inputs, as setup and the You drawer both show them. */
-export function AboutFields({
+/** City and a line about yourself. The box counts down to what the server keeps. */
+export function CityAndBio({
   value,
   onChange,
 }: {
-  value: MatchAbout;
-  onChange: (value: MatchAbout) => void;
+  value: Pick<MatchAbout, 'city' | 'bio'>;
+  onChange: (change: Partial<MatchAbout>) => void;
 }) {
+  /* 16px or more, or iPhones zoom the page in when it is tapped. */
   const input =
-    'w-full bg-transparent px-4 py-3 text-[15px] outline-none placeholder:text-white/25';
+    'w-full bg-transparent px-4 py-3 text-[16px] outline-none placeholder:text-white/25';
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[6.5rem_1fr] gap-2">
-        <label className={FIELD}>
-          <span className="sr-only">Age</span>
-          <input
-            value={value.age}
-            onChange={(event) =>
-              onChange({ ...value, age: event.target.value.replace(/\D/g, '').slice(0, 2) })
-            }
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="Age"
-            className={input}
-          />
-        </label>
-        <label className={FIELD}>
-          <span className="sr-only">City</span>
-          <input
-            value={value.city}
-            onChange={(event) => onChange({ ...value, city: event.target.value.slice(0, 60) })}
-            autoComplete="address-level2"
-            placeholder="City"
-            className={input}
-          />
-        </label>
-      </div>
-      <label className={cn('block', FIELD)}>
+      <label data-shape="" className={cn('block', FIELD)}>
+        <span className="sr-only">City</span>
+        <input
+          value={value.city}
+          onChange={(event) => onChange({ city: event.target.value.slice(0, 60) })}
+          autoComplete="address-level2"
+          placeholder="City"
+          className={input}
+        />
+      </label>
+      <label data-shape="" className={cn('block', FIELD)}>
         <span className="sr-only">Bio</span>
         <textarea
           value={value.bio}
           onChange={(event) =>
-            onChange({ ...value, bio: event.target.value.replace(/\n/g, ' ').slice(0, BIO_MAX) })
+            onChange({ bio: event.target.value.replace(/\n/g, ' ').slice(0, BIO_MAX) })
           }
           rows={3}
           aria-label="Bio"
@@ -499,7 +456,13 @@ export function AboutCard({
               New on Match: your age, your city and a line about you.
             </p>
           )}
-          <AboutFields value={about} onChange={setAbout} />
+          <div className="mb-4">
+            <AgeSlider
+              value={about.age ? Number(about.age) : null}
+              onChange={(age) => setAbout({ ...about, age: String(age) })}
+            />
+          </div>
+          <CityAndBio value={about} onChange={(change) => setAbout({ ...about, ...change })} />
           {problem && <p className="mt-2 text-[13px] text-[#ffb3c4]">{problem}</p>}
           <button
             type="button"

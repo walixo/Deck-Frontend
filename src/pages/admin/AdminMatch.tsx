@@ -250,6 +250,19 @@ function Reports() {
                         <b>{REASONS[r.reason] ?? r.reason}</b>
                         {r.note ? ` — “${r.note}”` : ''}{' '}
                         <span className="text-muted">· {relativeTime(r.at)}</span>
+                        {/* Something said in a zone rather than on a call. */}
+                        {r.callId.startsWith('zone:') && (
+                          <button
+                            type="button"
+                            disabled={act.isPending}
+                            onClick={() =>
+                              act.mutate({ kind: 'remove-post', postId: r.callId.slice(5) })
+                            }
+                            className="ml-2 font-medium underline underline-offset-4 disabled:opacity-50"
+                          >
+                            Remove post
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>

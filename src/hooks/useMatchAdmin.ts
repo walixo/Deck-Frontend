@@ -354,8 +354,12 @@ export function useMatchAction() {
       action:
         | { kind: 'pause'; userId: string; days: number }
         | { kind: 'unpause' | 'dismiss' | 'decline'; userId: string }
-        | { kind: 'section'; userId: string; gender: 'male' | 'female' },
+        | { kind: 'section'; userId: string; gender: 'male' | 'female' }
+        | { kind: 'remove-post'; postId: string },
     ) => {
+      if (action.kind === 'remove-post') {
+        return request('delete', `/admin/match/zone-posts/${action.postId}`);
+      }
       const base = `/admin/match/people/${action.userId}`;
       if (action.kind === 'pause') return request('post', `${base}/pause`, { days: action.days });
       if (action.kind === 'unpause') return request('post', `${base}/unpause`);

@@ -326,6 +326,78 @@ export interface Online {
   tonight: MatchNight | null;
 }
 
+/** A community inside Match, and where this person stands in it. */
+export interface MatchZone {
+  slug: string;
+  name: string;
+  line: string;
+  /** How many people are in it; null until there are enough to say. */
+  members: number | null;
+  joined: boolean;
+  /** New posts since they last looked; 0 in zones they aren't in. */
+  unread: number;
+}
+
+export interface MatchZones {
+  /** The most zones one person can be in. */
+  max: number;
+  zones: MatchZone[];
+}
+
+/** The made-up name and orb someone goes by in one zone. */
+export interface MatchZoneAlias {
+  name: string;
+  tone: number;
+}
+
+export interface MatchZonePost {
+  id: string;
+  zone: string;
+  who: MatchZoneAlias;
+  mine: boolean;
+  text: string;
+  replies: number;
+  related: number;
+  iRelate: boolean;
+  unread: boolean;
+  at: string;
+}
+
+export interface MatchZoneReply {
+  id: string;
+  who: MatchZoneAlias;
+  mine: boolean;
+  /** Written by whoever wrote the post. */
+  author: boolean;
+  text: string;
+  at: string;
+}
+
+/** Something was just said in one of this person's zones. */
+export interface MatchZoneNews {
+  kind: 'post' | 'reply';
+  zone: string;
+  postId: string;
+  who: MatchZoneAlias;
+  /** A reply to something they wrote. */
+  toYou?: boolean;
+}
+
+/** The longest post or reply the server keeps. */
+export const ZONE_POST_MAX = 280;
+
+/* News from the live line, for whichever zone screen is open. */
+const zoneListeners = new Set<(news: MatchZoneNews) => void>();
+export function onZoneNews(listener: (news: MatchZoneNews) => void): () => void {
+  zoneListeners.add(listener);
+  return () => {
+    zoneListeners.delete(listener);
+  };
+}
+export function sayZoneNews(news: MatchZoneNews): void {
+  for (const listener of zoneListeners) listener(news);
+}
+
 export type MatchEvent =
   | 'hello'
   | 'online'
@@ -344,7 +416,8 @@ export type MatchEvent =
   | 'invite'
   | 'ring'
   | 'ring-ended'
-  | 'date';
+  | 'date'
+  | 'zone';
 
 export const matchApi = {
   online: () => request<Online>('get', '/match/online'),
@@ -359,6 +432,8 @@ export const matchApi = {
       age: number;
       city: string;
       bio: string;
+      /** Zones to start in, by slug. */
+      zones?: string[];
       invite?: string;
     },
   ) => request<MatchProfile>('post', '/match/me', input),
@@ -379,7 +454,36 @@ export const matchApi = {
     request<MatchDate>('post', `/match/dates/${dateId}/plan`, plan),
   acceptDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/accept`),
   cancelDate: (dateId: string) => request<MatchDate>('post', `/match/dates/${dateId}/cancel`),
-  queue: () => request<{ position: number }>('post', '/match/queue'),
+  /** Joins the line; with a zone, someone from it is looked for first. */
+  queue: (zone?: string) =>
+    request<{ position: number }>('post', '/match/queue', zone ? { zone } : {}),
+  zones: () => request<MatchZones>('get', '/match/zones'),
+  joinZone: (zone: string) => request<MatchZones>('post', `/match/zones/${zone}/join`),
+  leaveZone: (zone: string) => request<MatchZones>('delete', `/match/zones/${zone}/join`),
+  /** Newest first; every joined zone without `zone`, older than `before` with it. */
+  zoneFeed: (zone?: string, before?: string) =>
+    request<{ posts: MatchZonePost[]; next: string | null }>(
+      'get',
+      '/match/zones/feed',
+      undefined,
+      { zone, before },
+    ),
+  postInZone: (zone: string, text: string) =>
+    request<MatchZonePost>('post', `/match/zones/${zone}/posts`, { text }),
+  zoneReplies: (postId: string) =>
+    request<MatchZoneReply[]>('get', `/match/zones/posts/${postId}/replies`),
+  replyInZone: (postId: string, text: string) =>
+    request<MatchZoneReply>('post', `/match/zones/posts/${postId}/replies`, { text }),
+  relateInZone: (postId: string, on: boolean) =>
+    request<{ related: number; iRelate: boolean }>(
+      on ? 'post' : 'delete',
+      `/match/zones/posts/${postId}/relate`,
+    ),
+  readZonePost: (postId: string) => request('post', `/match/zones/posts/${postId}/read`),
+  readZones: () => request('post', '/match/zones/read', {}),
+  deleteZonePost: (postId: string) => request('delete', `/match/zones/posts/${postId}`),
+  reportZonePost: (postId: string, reason: string) =>
+    request('post', `/match/zones/posts/${postId}/report`, { reason }),
   unqueue: () => request<{ left: boolean }>('delete', '/match/queue'),
   signal: (callId: string, data: Record<string, unknown>) =>
     request('post', `/match/calls/${callId}/signal`, { data }),

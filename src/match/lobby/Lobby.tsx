@@ -22,12 +22,14 @@ import type {
   MatchRecap,
   MatchSettingChange,
   MatchWallet,
+  MatchZones,
   Online,
 } from '../matchApi';
 import { Countdown } from './Countdown';
 import { LobbyTiles } from './LobbyTiles';
 import { WalletDrawer } from './WalletDrawer';
 import { YouDrawer } from './YouDrawer';
+import { ZonesDrawer } from './zones/ZonesDrawer';
 
 /**
  * The lobby: whether you can talk to someone right now, and who you already
@@ -51,6 +53,9 @@ export function Lobby({
   wallet,
   pending,
   onFind,
+  zones,
+  onZones,
+  onFindIn,
   onCallBack,
   ringing,
   dates,
@@ -86,6 +91,11 @@ export function Lobby({
   wallet: MatchWallet | null;
   pending: string | null;
   onFind: () => void;
+  /** Every zone and which they are in; null until loaded. */
+  zones: MatchZones | null;
+  onZones: (change: MatchZones | ((current: MatchZones) => MatchZones)) => void;
+  /** Looks for someone in one zone first. */
+  onFindIn: (zone: string) => void;
   /** Calls back someone from Your matches by their Match handle. */
   onCallBack: (match: MatchMatch) => void;
   /** A call back is ringing, either way: no second one from here. */
@@ -118,7 +128,7 @@ export function Lobby({
   invite: MatchInvite | null;
   onNotice: (text: string) => void;
 }) {
-  const [drawer, setDrawer] = useState<'wallet' | 'you' | null>(null);
+  const [drawer, setDrawer] = useState<'wallet' | 'you' | 'zones' | null>(null);
   const [walletAt, setWalletAt] = useState<'usage' | 'invite'>();
   const datesSection = useRef<HTMLDivElement>(null);
   /* The tiles sit well down the lobby, so a drawer opens from its own top
@@ -168,6 +178,20 @@ export function Lobby({
     );
   }
 
+  if (drawer === 'zones' && zones) {
+    return (
+      <ZonesDrawer
+        zones={zones}
+        open={open}
+        opensAt={online ? timeOf(online.hours.opensAt) : 'later'}
+        onZones={onZones}
+        onFind={onFindIn}
+        onBack={() => setDrawer(null)}
+        onNotice={onNotice}
+      />
+    );
+  }
+
   if (drawer === 'you') {
     return (
       <YouDrawer
@@ -178,6 +202,9 @@ export function Lobby({
         onTogglePings={onTogglePings}
         onRequestSection={onRequestSection}
         onSaveSetting={onSaveSetting}
+        zones={zones}
+        onZones={onZones}
+        onNotice={onNotice}
         onSignOut={onSignOut}
       />
     );
@@ -334,6 +361,8 @@ export function Lobby({
         plus={plus}
         dates={dates}
         invite={invite}
+        zones={zones}
+        onZones={() => setDrawer('zones')}
         onWallet={(at) => {
           setWalletAt(at);
           setDrawer('wallet');

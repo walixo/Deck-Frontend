@@ -4,10 +4,9 @@ import { cn } from '@/lib/utils';
 import { isIOS } from '../device';
 import { DatesSection } from '../dates';
 import { RecapCard } from '../habits';
-import { EntryCard, GiftBar, TonightBanner, VerifiedMark } from '../money';
-import { OpenLink } from '../parts';
-import { giftPending, linksFor, other, people, plural, timeOf } from '../util';
-import { CARD, EYEBROW, LABEL, PRIMARY } from '../styles';
+import { EntryCard, TonightBanner } from '../money';
+import { other, people, plural, timeOf } from '../util';
+import { EYEBROW, PRIMARY } from '../styles';
 import type {
   MatchBrandCards,
   MatchBrandOrder,
@@ -27,6 +26,7 @@ import type {
 } from '../matchApi';
 import { Countdown } from './Countdown';
 import { LobbyTiles } from './LobbyTiles';
+import { MatchList } from './MatchList';
 import { WalletDrawer } from './WalletDrawer';
 import { YouDrawer } from './YouDrawer';
 import { ZonesDrawer } from './zones/ZonesDrawer';
@@ -304,54 +304,16 @@ export function Lobby({
       )}
 
       {matches.length > 0 && (
-        <section>
-          <p className={LABEL}>Your matches</p>
-          <ul className={cn(CARD, 'mt-3 divide-y divide-white/10 p-0')}>
-            {matches.map((match) => (
-              <li key={match.callId} className="space-y-2.5 px-5 py-4">
-                {match.handles.handle && (
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-mono text-[16px]">
-                        @{match.handles.handle}
-                      </span>
-                      {match.verified && <VerifiedMark />}
-                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ff8fab]">
-                        Match
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!canCall || ringing}
-                      title={canCall ? undefined : 'You can call back while Match is open'}
-                      onClick={() => onCallBack(match)}
-                      className="inline-block shrink-0 whitespace-nowrap rounded-full bg-[linear-gradient(120deg,#5dcaa5,#7fe0bf)] px-3.5 py-2 text-[13px] font-semibold text-[#06261c] disabled:opacity-40"
-                    >
-                      Call
-                    </button>
-                  </div>
-                )}
-                {linksFor(match.handles).map((link, index) => (
-                  <div key={link.site} className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-mono text-[16px]">@{link.handle}</span>
-                      {index === 0 && !match.handles.handle && match.verified && <VerifiedMark />}
-                    </span>
-                    <OpenLink href={link.href} site={link.site} />
-                  </div>
-                ))}
-                {wallet && (
-                  <GiftBar
-                    prices={wallet.prices.gift}
-                    gifts={match.gifts}
-                    pending={giftPending(pending, match.callId)}
-                    onSend={(gift) => onGift(match.callId, gift)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <MatchList
+          matches={matches}
+          wallet={wallet}
+          pending={pending}
+          canCall={canCall}
+          ringing={ringing}
+          opensAt={online && !online.hours.open ? timeOf(online.hours.opensAt) : '8pm'}
+          onCall={onCallBack}
+          onGift={onGift}
+        />
       )}
 
       {/* The rest of Match, below tonight and the people you met. */}

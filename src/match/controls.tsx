@@ -300,3 +300,109 @@ export function ZoneChips({
     </div>
   );
 }
+
+/** How far along the track counts as meaning it. */
+const SLID = 0.85;
+const CALL_THUMB = 48;
+
+/**
+ * Slide to call, so nobody rings someone by brushing past. It calls when let
+ * go near the end and springs back otherwise. From a keyboard or a screen
+ * reader it is an ordinary button.
+ */
+export function SlideToCall({
+  name,
+  disabled,
+  note,
+  onCall,
+}: {
+  name: string;
+  disabled: boolean;
+  /** Shown in place of the words while it can't be used. */
+  note: string;
+  onCall: () => void;
+}) {
+  const track = useRef<HTMLButtonElement>(null);
+  /* Where the finger went down, while it is down. */
+  const start = useRef<number | null>(null);
+  const [at, setAt] = useState<number | null>(null);
+  const share = at ?? 0;
+
+  const shareAt = (event: PointerEvent) => {
+    const room = track.current!.clientWidth - CALL_THUMB - INSET * 2;
+    return Math.min(1, Math.max(0, (event.clientX - start.current!) / room));
+  };
+  const letGo = () => {
+    start.current = null;
+    setAt(null);
+  };
+  const spring =
+    at === null &&
+    'transition-[left,width,opacity] duration-500 ease-[cubic-bezier(0.3,1.2,0.4,1)] motion-reduce:transition-none';
+  const left = `calc(${INSET}px + (100% - ${CALL_THUMB + INSET * 2}px) * ${share})`;
+
+  return (
+    <button
+      ref={track}
+      type="button"
+      disabled={disabled}
+      aria-label={disabled ? `Call ${name}. ${note}` : `Call ${name}`}
+      /* `detail` is 0 for Enter, Space and screen readers: only those call on a click. */
+      onClick={(event) => event.detail === 0 && onCall()}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = event.clientX;
+        setAt(0);
+      }}
+      onPointerMove={(event) => start.current !== null && setAt(shareAt(event))}
+      onPointerUp={(event) => {
+        if (start.current === null) return;
+        const meant = shareAt(event) >= SLID;
+        letGo();
+        if (meant) onCall();
+      }}
+      onPointerCancel={letGo}
+      className={cn(
+        'relative block h-14 w-full touch-pan-y select-none overflow-hidden rounded-[16px] text-[15px] font-medium [-webkit-touch-callout:none]',
+        REST,
+        FOCUS,
+        disabled ? 'text-white/50' : 'cursor-grab active:cursor-grabbing',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 grid place-items-center pl-8 transition-opacity"
+        style={{ opacity: 1 - share * 1.6 }}
+      >
+        {disabled ? note : 'Slide to call'}
+      </span>
+      {!disabled && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-y-0 left-0 rounded-[16px] bg-[linear-gradient(120deg,#5dcaa5,#7fe0bf)]',
+            spring,
+          )}
+          style={{
+            width: `calc(${left} + ${CALL_THUMB + INSET}px)`,
+            opacity: Math.min(1, share * 6),
+          }}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-1 grid place-items-center rounded-[12px] shadow-[0_2px_10px_rgb(0_0_0_/_0.35)]',
+          disabled ? 'bg-white/20 text-white/60' : 'bg-white text-[#0f7a5a]',
+          spring,
+        )}
+        style={{ left, width: CALL_THUMB }}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="size-5">
+          <path d="M6.6 3h2.6c.5 0 .9.3 1 .8l.9 3.6c.1.4 0 .8-.3 1L9 10a13 13 0 0 0 5 5l1.6-1.8c.2-.3.6-.4 1-.3l3.6.9c.5.1.8.5.8 1v2.6A2.6 2.6 0 0 1 18.4 20 14.9 14.9 0 0 1 4 5.6 2.6 2.6 0 0 1 6.6 3z" />
+        </svg>
+      </span>
+    </button>
+  );
+}

@@ -523,7 +523,7 @@ export function GiftBar({
             `You sent ${sent.map((g) => `a ${GIFTS[g.gift].name} ${GIFTS[g.gift].emoji}`).join(' and ')}.`}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {(Object.keys(GIFTS) as MatchGift[]).map((gift) => (
           <PayButton
             key={gift}
@@ -531,12 +531,15 @@ export function GiftBar({
             locked={pending !== null}
             busyLabel="Sending…"
             onClick={() => onSend(gift)}
-            className={cn(
-              CHIP,
-              'inline-flex items-center gap-2 px-3.5 py-2 font-sans text-[13px] text-white/85 hover:bg-[#ff5c8a]/20 hover:text-white',
-            )}
+            className="flex items-center gap-3 rounded-[16px] bg-white/[0.07] transition-[transform,background-color] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 px-3.5 py-2.5 text-left font-sans text-[14px] text-white/90 hover:bg-[#ff5c8a]/20 hover:text-white"
           >
-            Send a {GIFTS[gift].name} {GIFTS[gift].emoji} · {naira(prices[gift])}
+            <span aria-hidden="true" className="text-[22px] leading-none">
+              {GIFTS[gift].emoji}
+            </span>
+            <span>
+              <span className="block leading-tight">Send a {GIFTS[gift].name}</span>
+              <span className="mt-0.5 block text-[12px] text-white/50">{naira(prices[gift])}</span>
+            </span>
           </PayButton>
         ))}
       </div>

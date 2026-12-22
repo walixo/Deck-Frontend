@@ -301,6 +301,9 @@ export interface MatchMatch {
   verified: boolean;
   gifts: { gift: MatchGift; mine: boolean }[];
   at: string;
+  /** The zone you shared on that call, by name. */
+  zone?: string | null;
+  talkedSeconds?: number | null;
 }
 
 export interface MatchHours {

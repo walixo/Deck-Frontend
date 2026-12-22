@@ -7,7 +7,6 @@ import {
   googleSignInUrl,
   matchApi,
   MatchLine,
-  type Gender,
   type MatchEvent,
   type MatchGift,
   type MatchGiftCard,
@@ -26,57 +25,37 @@ import {
   type MatchDatePlan,
   type MatchWallet,
   type MatchProfile,
-  type MatchAbout,
   type MatchSettingChange,
   type Online,
+  sayZoneNews,
+  type MatchZoneNews,
+  type MatchZones,
 } from './matchApi';
 import { setMusicMuted, useMusic, useMusicMuted } from './music';
-import {
-  forgetInviteCode,
-  forgetRedeemCode,
-  GIFTS,
-  naira,
-  paymentCode,
-  pendingInviteCode,
-  pendingRedeemCode,
-} from './credit';
+import { forgetRedeemCode, GIFTS, naira, paymentCode, pendingRedeemCode } from './credit';
 import { AgainButton, PromptCard } from './habits';
 import { DateButton, DatePlanner } from './dates';
 import { FloatingIdeas } from './ideas';
 import { GiftCardBuySheet, GiftCardShowSheet, RedeemSheet } from './giftcards';
 import { BrandCardShowSheet, BrandCardsSheet } from './brandcards';
-import {
-  GiftBar,
-  TonightBanner,
-  TopUpSheet,
-  VerifiedMark,
-  CountrySelect,
-  PayButton,
-} from './money';
-import { guessCountry } from './countries';
-import { CARD, EYEBROW, GLOW, LABEL, LOVE, PILL, PRIMARY, QUIET, SOFT } from './styles';
+import { GiftBar, TonightBanner, TopUpSheet, VerifiedMark, PayButton } from './money';
+import { Setup } from './Setup';
+import { CARD, EYEBROW, LABEL, LOVE, PILL, PRIMARY, QUIET, SOFT } from './styles';
 import { Lobby } from './lobby/Lobby';
-import {
-  AboutFields,
-  HandleInput,
-  HandlesEditor,
-  MatchHandleInput,
-  OpenLink,
-  PingCard,
-} from './parts';
+import { HandlesEditor, OpenLink, PingCard } from './parts';
 import {
   SITES,
-  aboutProblem,
   canShare,
   giftPending,
   linksFor,
-  matchHandleProblem,
   other,
   people,
   sharedNames,
   timeOf,
+  REPORT_REASONS,
 } from './util';
 import { isIOS, subscribeToPings, unsubscribeFromPings, useWakeLock } from './device';
+import { TwoOrbs } from './TwoOrbs';
 import { VoiceCall } from './voiceCall';
 import { VoiceOrb } from './VoiceOrb';
 
@@ -121,6 +100,8 @@ interface CallInfo {
   /** The icebreaker both see, and how many more either may ask for. */
   prompt: string;
   promptsLeft: number;
+  /** The zone they have in common, by name. */
+  zone: string | null;
 }
 
 interface Ended {
@@ -139,6 +120,9 @@ const PROMPT_SWAPS = 3;
 interface Queue {
   position: number;
   otherWaiting: boolean;
+  /** The zone being looked in, by name; `widened` once anyone will do. */
+  zone?: string | null;
+  widened?: boolean;
 }
 
 /** The call's clock as this side sees it: free time, then whoever pays. */
@@ -237,6 +221,9 @@ export function MatchApp({
   /* "Talk again" for the call that just ended: said by this person, and by both. */
   const [again, setAgain] = useState({ said: false, mutual: false });
   const [invite, setInvite] = useState<MatchInvite | null>(null);
+  const [zones, setZones] = useState<MatchZones | null>(null);
+  /* The zone last looked in, so "next person" keeps looking there. */
+  const [lookingIn, setLookingIn] = useState<string>();
   /* "Go on a date" for the call that just ended: asked by this person, and by both. */
   const [dateAsk, setDateAsk] = useState({ said: false, mutual: false });
   const [dates, setDates] = useState<MatchDate[]>([]);
@@ -299,6 +286,13 @@ export function MatchApp({
       .catch(() => undefined);
   }, []);
 
+  const refreshZones = useCallback(() => {
+    void matchApi
+      .zones()
+      .then(setZones)
+      .catch(() => undefined);
+  }, []);
+
   const refreshRecap = useCallback(() => {
     void matchApi
       .recap()
@@ -324,6 +318,8 @@ export function MatchApp({
     switch (event) {
       case 'hello': {
         setOnline(data.online);
+        /* Anything said in a zone while the line was down. */
+        refreshZones();
         /* Back after a reload: a call or a place in line cannot be resumed
            without the microphone and the call itself, so let them go. */
         const hello = raw as { state: string; call: { callId: string } | null };
@@ -349,13 +345,14 @@ export function MatchApp({
         setNotice('Match has closed for tonight. Back tomorrow at 8pm.');
         break;
       case 'matched': {
-        const { callId, caller, them, prompt, reunion, callback } = raw as {
+        const { callId, caller, them, prompt, reunion, callback, zone } = raw as {
           callId: string;
           caller: boolean;
           them?: { verified: boolean };
           prompt?: string;
           reunion?: boolean;
           callback?: boolean;
+          zone?: string | null;
         };
         setRing(null);
         if (!mic.current || !audio.current) {
@@ -383,6 +380,7 @@ export function MatchApp({
           themVerified: Boolean(them?.verified),
           prompt: prompt ?? '',
           promptsLeft: PROMPT_SWAPS,
+          zone: zone ?? null,
         });
         setTime(NO_TIME);
         setMuted(false);
@@ -523,6 +521,23 @@ export function MatchApp({
         if (note.callId && ended?.callId === note.callId) setDateAsk({ said: true, mutual: true });
         setNotice(`${note.title} — ${note.body}`);
         refreshDates();
+        break;
+      }
+      case 'zone': {
+        const news = raw as MatchZoneNews;
+        if (news.kind === 'post')
+          setZones(
+            (current) =>
+              current && {
+                ...current,
+                zones: current.zones.map((zone) =>
+                  zone.slug === news.zone ? { ...zone, unread: zone.unread + 1 } : zone,
+                ),
+              },
+          );
+        else if (news.toYou && screen === 'lobby')
+          setNotice(`${news.who.name} replied to your post.`);
+        sayZoneNews(news);
         break;
       }
       case 'invite': {
@@ -668,12 +683,19 @@ export function MatchApp({
     return true;
   };
 
-  const find = async () => {
+  /** Looks for someone; in a zone first, if one is named. */
+  const look = async (zone?: string) => {
     setNotice('');
+    setLookingIn(zone);
     if (!(await readyVoice('press Find someone again'))) return;
     try {
-      const { position } = await matchApi.queue();
-      setQueue((current) => ({ position, otherWaiting: current?.otherWaiting ?? false }));
+      const { position } = await matchApi.queue(zone);
+      setQueue((current) => ({
+        position,
+        otherWaiting: current?.otherWaiting ?? false,
+        zone: zone ? (zones?.zones.find((one) => one.slug === zone)?.name ?? null) : null,
+        widened: false,
+      }));
       setScreen((current) =>
         current === 'connecting' || current === 'live' ? current : 'waiting',
       );
@@ -1235,7 +1257,14 @@ export function MatchApp({
         matches={matches}
         wallet={wallet}
         pending={pending}
-        onFind={find}
+        onFind={() => void look()}
+        zones={zones}
+        onZones={(change) =>
+          setZones((current) =>
+            typeof change === 'function' ? current && change(current) : change,
+          )
+        }
+        onFindIn={(zone) => void look(zone)}
         onCallBack={callBack}
         ringing={Boolean(ring)}
         dates={dates}
@@ -1266,17 +1295,24 @@ export function MatchApp({
         onNotice={setNotice}
       />
     );
-  else if (screen === 'waiting' && profile)
+  else if ((screen === 'waiting' && profile) || screen === 'connecting')
+    /* One element for both, so the orbs carry on from looking to found. */
     body = (
-      <Waiting
-        profile={profile}
-        online={online}
-        queue={queue}
-        onCancel={cancel}
-        onTogglePings={togglePings}
-      />
+      <div className="text-center">
+        <TwoOrbs joined={screen === 'connecting'} className="mx-auto mb-8 w-full max-w-[27rem]" />
+        {screen === 'waiting' && profile ? (
+          <Waiting
+            profile={profile}
+            online={online}
+            queue={queue}
+            onCancel={cancel}
+            onTogglePings={togglePings}
+          />
+        ) : (
+          <Connecting zone={call?.zone ?? null} onLeave={hangUp} />
+        )}
+      </div>
     );
-  else if (screen === 'connecting') body = <Connecting onLeave={hangUp} />;
   else if (screen === 'live' && call)
     body = (
       <Live
@@ -1322,7 +1358,7 @@ export function MatchApp({
         onPlanDate={() => void planDateFor(ended.callId)}
         onShare={share}
         onSaveHandles={saveHandles}
-        onNext={find}
+        onNext={() => void look(lookingIn)}
         onLobby={() => setScreen('lobby')}
         onReport={() => setReporting(true)}
       />
@@ -1548,181 +1584,6 @@ function SignedOut({ online, gift }: { online: Online | null; gift: boolean }) {
   );
 }
 
-function Setup({
-  onDone,
-  onSignOut,
-}: {
-  onDone: (profile: MatchProfile) => void;
-  onSignOut: () => void;
-}) {
-  const [gender, setGender] = useState<Gender | null>(null);
-  const [handles, setHandles] = useState<MatchHandles>({ x: '', instagram: '', handle: '' });
-  const [country, setCountry] = useState(guessCountry);
-  const [about, setAbout] = useState<MatchAbout>({ age: '', city: '', bio: '' });
-  const [adult, setAdult] = useState(false);
-  /* A friend's invite link, opened before signing in. */
-  const [invite] = useState(pendingInviteCode);
-  const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      className="space-y-7"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!gender) return setProblem('Choose whether you are a man or a woman.');
-        const wrong = aboutProblem(about);
-        if (wrong) return setProblem(wrong);
-        const badHandle = matchHandleProblem(handles.handle);
-        if (badHandle) return setProblem(badHandle);
-        if (!adult) return setProblem('Match is for people 18 and over.');
-        setBusy(true);
-        try {
-          onDone(
-            await matchApi.create({
-              gender,
-              x: handles.x.trim(),
-              instagram: handles.instagram.trim(),
-              handle: handles.handle || undefined,
-              country,
-              age: Number(about.age),
-              city: about.city.trim(),
-              bio: about.bio.trim(),
-              adult: true,
-              invite: invite || undefined,
-            }),
-          );
-          forgetInviteCode();
-        } catch (error) {
-          setProblem(
-            error instanceof RequestError
-              ? (error.fieldError('age') ??
-                  error.fieldError('city') ??
-                  error.fieldError('bio') ??
-                  error.fieldError('x') ??
-                  error.fieldError('instagram') ??
-                  error.message)
-              : 'Something went wrong.',
-          );
-          setBusy(false);
-        }
-      }}
-    >
-      <div>
-        <p className={EYEBROW}>One-time setup</p>
-        <h1 className="mt-3 text-[clamp(2.25rem,9vw,3.5rem)] font-semibold leading-[1] tracking-[-0.05em]">
-          I am a…
-        </h1>
-        {invite && (
-          <p className="mt-3 text-[14px] text-[#5dcaa5]">
-            A friend invited you — you’ll both get free credit after your first call.
-          </p>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-4" role="radiogroup" aria-label="I am a">
-        {(['male', 'female'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={gender === value}
-            onClick={() => setGender(value)}
-            className={cn(
-              'rounded-[24px] border px-5 py-7 text-left transition-[background-color,box-shadow,transform] active:scale-[0.98]',
-              gender === value
-                ? cn(LOVE, GLOW, 'border-transparent text-white')
-                : 'border-white/12 bg-white/[0.045] hover:bg-white/[0.08]',
-            )}
-          >
-            <span className="block text-[30px] font-semibold tracking-[-0.04em]">
-              {value === 'male' ? 'Man' : 'Woman'}
-            </span>
-            <span
-              className={cn(
-                'mt-1 block text-[13px]',
-                gender === value ? 'text-white/80' : 'text-white/55',
-              )}
-            >
-              Matched with {value === 'male' ? 'women' : 'men'}
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="-mt-3 text-[12px] text-white/45">
-        You can’t switch this yourself later — if you choose wrong, ask us to change it.
-      </p>
-      <div>
-        <p className="text-[14px] font-medium">
-          Where are you?
-          <span className="ml-2 text-[12px] font-normal text-white/45">
-            we match you within your country first
-          </span>
-        </p>
-        <CountrySelect value={country} onChange={setCountry} className="mt-2 w-full" />
-      </div>
-      <div>
-        <p className="text-[14px] font-medium">
-          About you
-          <span className="ml-2 text-[12px] font-normal text-white/45">
-            your age, your city and a line about you
-          </span>
-        </p>
-        <div className="mt-2">
-          <AboutFields value={about} onChange={setAbout} />
-        </div>
-      </div>
-      <div>
-        <p className="text-[14px] font-medium">
-          Ways to stay in touch
-          <span className="ml-2 text-[12px] font-normal text-white/45">
-            optional — one is needed to share
-          </span>
-        </p>
-        <div className="mt-2 space-y-2">
-          <MatchHandleInput
-            value={handles.handle}
-            onChange={(handle) => setHandles({ ...handles, handle })}
-          />
-          <p className="px-1 text-[12px] leading-relaxed text-white/45">
-            A Match handle stays on Match: only people you swap with see it, and they can call you
-            back with it. No need to share your X or Instagram.
-          </p>
-          <HandleInput site="x" value={handles.x} onChange={(x) => setHandles({ ...handles, x })} />
-          <HandleInput
-            site="instagram"
-            value={handles.instagram}
-            onChange={(instagram) => setHandles({ ...handles, instagram })}
-          />
-        </div>
-      </div>
-      <label className="flex items-start gap-3 text-[14px] leading-relaxed text-white/75">
-        <input
-          type="checkbox"
-          checked={adult}
-          onChange={(event) => setAdult(event.target.checked)}
-          className="mt-1 size-4 accent-[#ff5c8a]"
-        />
-        I’m 18 or older. I understand calls usually connect my browser directly to the other
-        person’s, so each can see the other’s network address, and that calls are never recorded.
-      </label>
-      {problem && <p className="text-[14px] text-[#ffb3c4]">{problem}</p>}
-      <button type="submit" disabled={busy} className={cn(PRIMARY, 'w-full')}>
-        {busy ? 'Saving…' : 'Continue'}
-      </button>
-      {/* Signed in with the wrong Google account? This is the only way back. */}
-      <p className="-mt-3 text-center text-[13px] text-white/50">
-        Wrong account?{' '}
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="font-medium text-white/80 underline underline-offset-4 hover:text-white"
-        >
-          Sign out
-        </button>
-      </p>
-    </form>
-  );
-}
-
 function Waiting({
   profile,
   online,
@@ -1738,8 +1599,7 @@ function Waiting({
 }) {
   const them = other(profile.gender);
   return (
-    <div className="text-center">
-      <MorphShape set="love" className="mx-auto aspect-square w-full max-w-[17rem]" />
+    <>
       <h1 className="text-[clamp(2rem,8vw,3rem)] font-semibold tracking-[-0.05em]">
         Finding someone…
       </h1>
@@ -1753,7 +1613,14 @@ function Waiting({
           'Joining the line…'
         )}
       </p>
-      {queue && !queue.otherWaiting && (
+      {queue?.zone && (
+        <p className="mx-auto mt-2 max-w-xs text-[14px] text-white/75" aria-live="polite">
+          {queue.widened
+            ? `Nobody free in ${queue.zone} right now, so we’re looking everywhere.`
+            : `Looking in ${queue.zone} first.`}
+        </p>
+      )}
+      {queue && !queue.otherWaiting && !(queue.zone && !queue.widened) && (
         <p className="mx-auto mt-2 max-w-xs text-[13px] text-white/45">
           Quiet on the other side right now. Stay here — you’ll be matched the moment someone
           arrives.
@@ -1766,22 +1633,15 @@ function Waiting({
       <button type="button" onClick={onCancel} className={cn(QUIET, 'mt-9')}>
         Stop looking
       </button>
-    </div>
+    </>
   );
 }
 
-function Connecting({ onLeave }: { onLeave: () => void }) {
+function Connecting({ zone, onLeave }: { zone: string | null; onLeave: () => void }) {
   return (
-    <div className="text-center">
-      <div className="relative mx-auto grid size-40 place-items-center">
-        <span className="absolute inset-0 animate-ping rounded-full bg-[#ff5c8a]/25" />
-        <span
-          className={cn('size-24 rounded-full shadow-[0_0_40px_rgb(255_92_138_/_0.6)]', LOVE)}
-        />
-      </div>
-      <h1 className="mt-10 text-[clamp(2rem,8vw,3rem)] font-semibold tracking-[-0.05em]">
-        Matched.
-      </h1>
+    <>
+      <h1 className="text-[clamp(2rem,8vw,3rem)] font-semibold tracking-[-0.05em]">Matched.</h1>
+      {zone && <p className="mt-3 text-[16px] text-white/85">You’re both in {zone}.</p>}
       <p className="mt-3 text-[15px] text-white/60">
         Connecting your voices — the clock starts when you can hear each other.
       </p>
@@ -1793,7 +1653,7 @@ function Connecting({ onLeave }: { onLeave: () => void }) {
       <button type="button" onClick={onLeave} className={cn(QUIET, 'mt-9')}>
         Leave
       </button>
-    </div>
+    </>
   );
 }
 
@@ -1918,6 +1778,7 @@ function Live({
           {call.themVerified && <VerifiedMark className="ml-1" />}
         </span>
       </div>
+      {call.zone && <p className="mt-4 text-[14px] text-white/65">You’re both in {call.zone}</p>}
       {call.prompt && (
         <PromptCard prompt={call.prompt} left={call.promptsLeft} onNext={onNextPrompt} />
       )}
@@ -2235,14 +2096,6 @@ function RingSheet({
   );
 }
 
-const REASONS: [string, string][] = [
-  ['abusive', 'Rude or abusive'],
-  ['sexual', 'Sexual or explicit'],
-  ['underage', 'Seems under 18'],
-  ['spam', 'Spam or scam'],
-  ['other', 'Something else'],
-];
-
 function ReportSheet({
   onReport,
   onClose,
@@ -2263,7 +2116,7 @@ function ReportSheet({
           They’ll be blocked and the call ends. They won’t know who reported them.
         </p>
         <div className="mt-5 grid gap-2">
-          {REASONS.map(([value, label]) => (
+          {REPORT_REASONS.map(([value, label]) => (
             <button
               key={value}
               type="button"

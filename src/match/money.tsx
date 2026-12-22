@@ -661,6 +661,7 @@ export function CountrySelect({
 }) {
   return (
     <select
+      data-shape=""
       value={value}
       onChange={(event) => onChange(event.target.value)}
       aria-label="Country"

@@ -646,6 +646,36 @@
   }
 }
 
+/* While one of Match's setup controls turns into the next, stand-ins carry
+   the shapes; the real ones keep only their words, fading in (useMorph.ts). */
+[data-morphing] [data-shape] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+[data-morphing] > :not([aria-hidden]) {
+  animation: match-words 560ms ease-out;
+}
+@keyframes match-words {
+  from,
+  35% {
+    opacity: 0;
+  }
+}
+
+/* A zone's posts settling in when the tab changes. */
+@keyframes match-feed {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Match's countdown: each new number drops into its tile. */
 @keyframes match-tick {
   from {

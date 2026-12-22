@@ -42,7 +42,8 @@ export const MATCH_PRIVACY: LegalDocument = {
           kind: 'list',
           items: [
             'Your voice is never recorded, and it never passes through our servers. It goes straight from your browser to theirs.',
-            'The person you talk to learns nothing about you except your voice — and the Verified badge, if you have it.',
+            'The person you talk to learns nothing about you except your voice, the Verified badge if you have it, and the zone you share if you have one in common.',
+            'What you post in a zone can be read by anyone on Match, under a made-up name that isn’t linked to your handle.',
             'Your Match handle, X and Instagram usernames are shown to someone only if you both tap share after a call.',
             'Match runs no ads, no analytics and no tracking cookies, and we never sell your data.',
           ],
@@ -93,8 +94,12 @@ export const MATCH_PRIVACY: LegalDocument = {
               'When a call ends, your browser reports how it sounded: whether it connected, whether it went through the relay, how much audio was lost or delayed, and your phone’s system and browser in broad terms (for example “iOS 17 · Safari”). We use it to find and fix calls that sound bad. Never the audio.',
             ],
             [
+              'Zones',
+              'The zones you join and when, what you post and reply there, which posts you tapped “I relate” on, and which posts you’ve opened, so we can show you what’s new. We also keep the zone a call came from.',
+            ],
+            [
               'Reports and blocks',
-              'Who reported whom, the reason, any note, and what we decided. The person reported is never told who reported them. People you report are blocked from being matched with you again.',
+              'Who reported whom, the reason, any note, and what we decided. If it was about something said in a zone, we keep the words that were reported. The person reported is never told who reported them. People you report are blocked from being matched with you again.',
             ],
             ['Requests to change section', 'The note you send, if you ask us to move you.'],
             [
@@ -152,7 +157,8 @@ export const MATCH_PRIVACY: LegalDocument = {
           kind: 'list',
           items: [
             'The person you talk to: your voice during the call, the Verified badge if you have it, your usernames only if you both share, and any gift you send them.',
-            'Other Match users: nothing. The lobby shows only counts of people online.',
+            'The person you talk to, if you share a zone: that you’re both in it.',
+            'Other Match users: what you post and reply in zones, under a made-up name that is different in every zone. Never your name, handle, age, city or anything else from your profile. Nobody is shown who tapped “I relate”, only how many did.',
             'Deck staff: the records above, to run Match and handle reports, payments, verification and section requests.',
           ],
         },
@@ -166,7 +172,7 @@ export const MATCH_PRIVACY: LegalDocument = {
           head: ['Use', 'Legal basis'],
           rows: [
             [
-              'Matching you, running calls and opening hours, sharing usernames when you both agree',
+              'Matching you, zones, running calls and opening hours, sharing usernames when you both agree',
               'To provide the service you signed up for',
             ],
             [
@@ -226,6 +232,7 @@ export const MATCH_PRIVACY: LegalDocument = {
           kind: 'list',
           items: [
             'Your Match profile, credit balance and usernames: until you ask us to delete your account.',
+            'Zone posts and replies: until you delete them, or ask us to delete your account. Deleting a post deletes its replies too.',
             'Call records: 12 months.',
             'Reports and bans: 2 years, so a banned person cannot simply come back.',
             'Purchase and top-up records: 5 years.',
@@ -335,6 +342,27 @@ export const MATCH_TERMS: LegalDocument = {
         {
           kind: 'p',
           text: 'Reporting someone ends the call and blocks them from being matched with you again. If several people report you, your account is paused for a week. We can pause or remove any account that breaks these rules.',
+        },
+      ],
+    },
+    {
+      title: 'Rules for zones',
+      blocks: [
+        {
+          kind: 'p',
+          text: 'The rules for calls apply to what you post too. In a zone, also don’t:',
+        },
+        {
+          kind: 'list',
+          items: [
+            'post phone numbers, links or usernames, yours or anyone else’s',
+            'say who someone is, or repeat what they told you on a call',
+            'advertise, or post the same thing again and again',
+          ],
+        },
+        {
+          kind: 'p',
+          text: 'Reporting a post or reply hides everything from that person for you, and blocks them from being matched with you. If several people report it, it is hidden from everyone until we’ve looked at it. We can remove any post.',
         },
       ],
     },

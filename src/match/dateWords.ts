@@ -3,16 +3,32 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const lagos = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', ...options });
+const lagosDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Lagos',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 /** A Lagos date as YYYY-MM-DD, `days` from today. */
-export const lagosDay = (days: number) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Lagos',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(Date.now() + days * DAY_MS);
+export const lagosDay = (days: number) => lagosDate.format(Date.now() + days * DAY_MS);
 /** Noon on that Lagos day, as an instant, for formatting. */
 const noonOf = (day: string) => new Date(`${day}T12:00:00+01:00`);
+
+/** The heading a moment falls under: "Today", "Yesterday" or the weekday, and the date. */
+export function dayHeading(iso: string): { key: string; name: string; date: string } {
+  const at = Date.parse(iso);
+  const key = lagosDate.format(at);
+  return {
+    key,
+    name:
+      key === lagosDay(0)
+        ? 'Today'
+        : key === lagosDay(-1)
+          ? 'Yesterday'
+          : lagos({ weekday: 'long' }).format(at),
+    date: lagos({ day: 'numeric', month: 'short' }).format(at),
+  };
+}
 
 /** "Today", "Tomorrow" or "Sat 21 Dec". */
 export function dayName(day: string): string {

@@ -45,6 +45,15 @@ export const linksFor = (handles: MatchHandles) =>
       href: SITES[site].url(encodeURIComponent(handles[site])),
     }));
 
+/** Why someone is being reported: what the server stores, and what it says. */
+export const REPORT_REASONS: [string, string][] = [
+  ['abusive', 'Rude or abusive'],
+  ['sexual', 'Sexual or explicit'],
+  ['underage', 'Seems under 18'],
+  ['spam', 'Spam or scam'],
+  ['other', 'Something else'],
+];
+
 /** Whether someone has any way to carry on after a call. */
 export const canShare = (handles: MatchHandles) =>
   Boolean(handles.handle || handles.x || handles.instagram);

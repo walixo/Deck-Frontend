@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { ZoneChips } from '../controls';
 import { CountryCard } from '../money';
 import {
   AboutCard,
@@ -11,13 +12,21 @@ import {
 } from '../parts';
 import { SITES, linksFor } from '../util';
 import { CARD, LABEL, LINK, QUIET } from '../styles';
-import type { MatchHandles, MatchProfile, MatchSettingChange, Online } from '../matchApi';
+import {
+  matchApi,
+  type MatchHandles,
+  type MatchProfile,
+  type MatchSettingChange,
+  type MatchZones,
+  type Online,
+} from '../matchApi';
 import { DrawerHeader } from './DrawerHeader';
+import { said } from './zones/said';
 
 /**
  * Who you are here, and the handful of things you set once.
  *
- * Age, city and bio, socials, country, pings, email alerts, which side you are on, adding Match to the home
+ * Age, city and bio, zones, socials, country, pings, email alerts, which side you are on, adding Match to the home
  * screen, and signing out. All of it was on the lobby, permanently, between the credit balance
  * and the gift cards — five cards that most people touch once and never again,
  * sharing a visual register with "Find someone".
@@ -31,6 +40,9 @@ export function YouDrawer({
   onRequestSection,
   onSaveSetting,
   onSignOut,
+  zones,
+  onZones,
+  onNotice,
 }: {
   profile: MatchProfile;
   online: Online | null;
@@ -40,6 +52,10 @@ export function YouDrawer({
   onRequestSection: (note: string) => Promise<boolean>;
   onSaveSetting: (change: MatchSettingChange) => Promise<boolean>;
   onSignOut: () => void;
+  /** Null until loaded. */
+  zones: MatchZones | null;
+  onZones: (zones: MatchZones) => void;
+  onNotice: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const links = linksFor(profile);
@@ -49,6 +65,7 @@ export function YouDrawer({
       <DrawerHeader title="You" onBack={onBack} />
 
       <AboutCard profile={profile} onSave={onSaveSetting} />
+      {zones && <ZonesCard zones={zones} onZones={onZones} onNotice={onNotice} />}
 
       <section className={CARD}>
         <div className="flex items-center justify-between gap-3">
@@ -111,5 +128,43 @@ export function YouDrawer({
         Sign out
       </button>
     </div>
+  );
+}
+
+/** What you are into: tap to join a zone or leave it. */
+function ZonesCard({
+  zones,
+  onZones,
+  onNotice,
+}: {
+  zones: MatchZones;
+  onZones: (zones: MatchZones) => void;
+  onNotice: (text: string) => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const toggle = async (slug: string) => {
+    const joined = zones.zones.find((zone) => zone.slug === slug)?.joined;
+    setBusy(slug);
+    try {
+      onZones(await (joined ? matchApi.leaveZone(slug) : matchApi.joinZone(slug)));
+    } catch (error) {
+      onNotice(said(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className={CARD}>
+      <p className={LABEL}>What you’re into</p>
+      <p className="mb-4 mt-1 text-[13px] text-white/50">
+        Up to {zones.max} zones. We look for people who share one with you first.
+      </p>
+      <ZoneChips
+        zones={zones.zones}
+        max={zones.max}
+        busy={busy}
+        onToggle={(slug) => void toggle(slug)}
+      />
+    </section>
   );
 }

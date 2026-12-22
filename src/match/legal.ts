@@ -12,7 +12,7 @@ import type { LegalDocument } from '@/data/legal';
  * as loud markers and are counted at the top of the page.
  */
 
-const EFFECTIVE = '29 October 2026';
+const EFFECTIVE = '22 December 2026';
 
 export const MATCH_PRIVACY: LegalDocument = {
   slug: 'privacy',

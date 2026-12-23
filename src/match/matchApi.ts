@@ -442,7 +442,8 @@ export const matchApi = {
   companions: () => request<MatchCompanions>('get', '/match/companions'),
   /** A one-use pass for the call's WebSocket, good for half a minute. */
   callCompanion: (id: string) =>
-    request<{ ticket: string }>('post', `/match/companions/${id}/calls`),
+    /* `url` is the call's own address; missing or null means the page's. */
+    request<{ ticket: string; url?: string | null }>('post', `/match/companions/${id}/calls`),
   forgetCompanion: (id: string) =>
     request<{ cleared: boolean }>('delete', `/match/companions/${id}/memory`),
   online: () => request<Online>('get', '/match/online'),

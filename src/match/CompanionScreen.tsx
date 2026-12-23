@@ -111,9 +111,9 @@ export function CompanionScreen({
     });
     call.current = mine;
     try {
-      const { ticket } = await matchApi.callCompanion(companion.id);
+      const { ticket, url } = await matchApi.callCompanion(companion.id);
       if (gone.current) return mine.drop();
-      await mine.start(ticket);
+      await mine.start(ticket, url);
     } catch (error) {
       mine.drop();
       onNotice(error instanceof Error ? error.message : 'The call couldn’t start. Try again.');

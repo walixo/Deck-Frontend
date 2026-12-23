@@ -102,7 +102,8 @@ export class CompanionCall {
     this.theirs.connect(context.destination);
   }
 
-  async start(ticket: string): Promise<void> {
+  /** `address` is where the server said to connect; without one, the page's own address. */
+  async start(ticket: string, address?: string | null): Promise<void> {
     const code = URL.createObjectURL(new Blob([MIC_WORKLET], { type: 'text/javascript' }));
     try {
       await this.context.audioWorklet.addModule(code);
@@ -115,8 +116,9 @@ export class CompanionCall {
     source.connect(this.mine);
     source.connect(worklet);
 
-    const url = new URL(apiUrl('/match/companion/live'), window.location.href);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = new URL(address || apiUrl('/match/companion/live'), window.location.href);
+    if (url.protocol === 'https:') url.protocol = 'wss:';
+    else if (url.protocol === 'http:') url.protocol = 'ws:';
     const socket = new WebSocket(url);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;

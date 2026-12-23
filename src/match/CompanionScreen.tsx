@@ -61,15 +61,15 @@ export function CompanionScreen({
   const [ended, setEnded] = useState<CompanionEnded | null>(null);
   const [muted, setMuted] = useState(false);
   const call = useRef<CompanionCall | null>(null);
-  /* Set when the screen closes, so a call still being set up is let go. */
-  const gone = useRef(false);
-  useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
+  /* Counts tries. A call still being set up is let go if its number has passed. */
+  const attempt = useRef(0);
+  useEffect(
+    () => () => {
+      attempt.current++;
       call.current?.drop();
-    };
-  }, []);
+    },
+    [],
+  );
 
   /* The tile is well down the lobby, and each stage is its own page. */
   useLayoutEffect(() => {
@@ -79,7 +79,17 @@ export function CompanionScreen({
   const minuteMinor = secondMinor * 60;
   const short = creditMinor < minuteMinor;
 
+  /** Before they answer there is no call to end, so this just goes back. */
+  const cancel = () => {
+    attempt.current++;
+    call.current?.drop();
+    setStage('before');
+  };
+
   const start = async () => {
+    const number = ++attempt.current;
+    const cancelled = () => attempt.current !== number;
+    call.current = null;
     /* Made in the tap itself: iPhones keep sound off otherwise. */
     const context = new AudioContext();
     void context.resume().catch(() => undefined);
@@ -95,8 +105,14 @@ export function CompanionScreen({
       });
     } catch {
       stop();
+      if (cancelled()) return;
       onNotice('Match can’t hear you. Allow Microphone for this site, then call again.');
       setStage('before');
+      return;
+    }
+    if (cancelled()) {
+      for (const track of mic.getTracks()) track.stop();
+      stop();
       return;
     }
     const mine = new CompanionCall(context, mic, {
@@ -112,10 +128,11 @@ export function CompanionScreen({
     call.current = mine;
     try {
       const { ticket, url } = await matchApi.callCompanion(companion.id);
-      if (gone.current) return mine.drop();
+      if (cancelled()) return;
       await mine.start(ticket, url);
     } catch (error) {
       mine.drop();
+      if (cancelled()) return;
       onNotice(error instanceof Error ? error.message : 'The call couldn’t start. Try again.');
       setStage('before');
     }
@@ -171,10 +188,10 @@ export function CompanionScreen({
           )}
           <button
             type="button"
-            onClick={() => call.current?.leave()}
+            onClick={() => (stage === 'live' ? call.current?.leave() : cancel())}
             className={cn(PILL, 'bg-[#ff7a59]/[0.22] text-[#f4f2ee] hover:bg-[#ff7a59]/[0.32]')}
           >
-            End call
+            {stage === 'live' ? 'End call' : 'Cancel'}
           </button>
         </div>
         {meter?.cost && <CostCard cost={meter.cost} seconds={meter.seconds} paid={secondMinor} />}

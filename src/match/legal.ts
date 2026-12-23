@@ -5,7 +5,8 @@ import type { LegalDocument } from '@/data/legal';
  *
  * **Everything here describes what Match actually does**, taken from the code:
  * what the profile, call, report, wallet and verification records hold, that
- * voice goes browser to browser, that the selfie is deleted at the decision.
+ * voice goes browser to browser between people but through our server to Google
+ * on a call with an AI companion, that the selfie is deleted at the decision.
  * If a data flow or a price changes, this file changes with it.
  *
  * `{{double braces}}` mark details only the business can supply. They render
@@ -13,6 +14,7 @@ import type { LegalDocument } from '@/data/legal';
  */
 
 const EFFECTIVE = '22 December 2026';
+const PRIVACY_EFFECTIVE = '23 December 2026';
 
 export const MATCH_PRIVACY: LegalDocument = {
   slug: 'privacy',
@@ -20,7 +22,7 @@ export const MATCH_PRIVACY: LegalDocument = {
   title: 'Privacy policy',
   summary:
     'What Match keeps about you, what it never keeps, who can see what, and how to make us delete it.',
-  effective: EFFECTIVE,
+  effective: PRIVACY_EFFECTIVE,
   sections: [
     {
       title: 'Who we are',
@@ -41,7 +43,8 @@ export const MATCH_PRIVACY: LegalDocument = {
         {
           kind: 'list',
           items: [
-            'Your voice is never recorded, and it never passes through our servers. It goes straight from your browser to theirs.',
+            'When you talk to a person, your voice is never recorded and we never hear it. It goes straight from your browser to theirs, or through a relay that can’t listen.',
+            'When you talk to Temi, our AI, your voice goes through our server to Google, whose AI answers. We don’t record it. Google may keep what was said for up to 55 days to check for misuse.',
             'The person you talk to learns nothing about you except your voice, the Verified badge if you have it, and the zone you share if you have one in common.',
             'What you post in a zone can be read by anyone on Match, under a made-up name that isn’t linked to your handle.',
             'Your Match handle, X and Instagram usernames are shown to someone only if you both tap share after a call.',
@@ -87,7 +90,23 @@ export const MATCH_PRIVACY: LegalDocument = {
             ],
             [
               'Call records',
-              'For every call: who you were matched with, when, how long each of you waited, when the call started and ended, why it ended and who ended it, extra minutes, and who tapped share. Never the audio.',
+              'For every call with a person: who you were matched with, when, how long each of you waited, when the call started and ended, why it ended and who ended it, extra minutes, and who tapped share. Never the audio.',
+            ],
+            [
+              'Calls with Temi, our AI',
+              'For every call: when it started, how long it lasted, what you paid, how much of Google’s AI it used and why it ended, including if it ended because you said you’re under 18. Never the audio, and not the words once the call is over and its notes are written.',
+            ],
+            [
+              'What Temi remembers',
+              'After a call, a few short notes about you, such as what you like to be called, your interests and plans you mentioned, so she can pick up where you left off. You can read them and clear them in Match at any time.',
+            ],
+            [
+              'Dates',
+              'If you and a match both tap “Go on a date”: the call it came from, and the day, time, kind of place and place either of you suggests, who suggested it, and whether it was accepted or called off.',
+            ],
+            [
+              'Email alerts',
+              'Which alerts you have on, when you last opened Match, and when we last sent you the nightly reminder. Alerts go to your account’s email address.',
             ],
             [
               'Call quality',
@@ -108,7 +127,7 @@ export const MATCH_PRIVACY: LegalDocument = {
             ],
             [
               'Match credit and purchases',
-              'Your balance and a record of every top-up and every spend — extra minutes, gifts, themed-night entries and Match+ — with its amount and date.',
+              'Your balance and a record of every top-up and every spend — extra minutes, AI calls, gifts, themed-night entries and Match+ — with its amount and date.',
             ],
             [
               'Gift cards',
@@ -124,7 +143,7 @@ export const MATCH_PRIVACY: LegalDocument = {
       ],
     },
     {
-      title: 'Your voice',
+      title: 'Your voice, with people',
       blocks: [
         {
           kind: 'p',
@@ -133,6 +152,27 @@ export const MATCH_PRIVACY: LegalDocument = {
         {
           kind: 'p',
           text: 'When the connection is direct, each browser can see the other’s network (IP) address, which can show a rough location such as a city or an internet provider. You agree to this when you set up Match. To find a route between the two browsers, your browser also contacts public connection servers run by Cloudflare and Google, which see your IP address for that lookup.',
+        },
+      ],
+    },
+    {
+      title: 'Your voice, with Temi',
+      blocks: [
+        {
+          kind: 'p',
+          text: 'Temi is an AI, not a person. For her to hear you and answer, your voice travels encrypted from your browser to our server, which passes it straight on to Google’s Gemini AI and passes her voice back. We don’t record the audio. During the call our server holds a written version of what was said, so she can follow a long conversation; when the call ends, Google’s AI turns it into the short notes above, and we delete it.',
+        },
+        {
+          kind: 'p',
+          text: 'Google receives your voice, the written version and Temi’s notes about you. We don’t send it your name, email, handle or anything else from your profile, though it will hear whatever you say. Google says it keeps what is sent and answered for up to 55 days, only to find and prevent misuse or where the law requires it, and that its authorised staff may review something its systems flag. Under the paid service we use, it doesn’t use your calls to train its general AI models.',
+        },
+        {
+          kind: 'p',
+          text: 'We ask the AI to leave sensitive things out of the notes, such as your health, money, religion, politics and sex life. It can make mistakes, so check the notes and clear them if something is there you don’t want kept. Please don’t tell Temi passwords, card details or other people’s secrets.',
+        },
+        {
+          kind: 'note',
+          text: 'Temi can’t get you help in an emergency, and nobody at Deck is listening. If you or someone else is in danger, call 112 in Nigeria, or your local emergency number.',
         },
       ],
     },
@@ -159,6 +199,8 @@ export const MATCH_PRIVACY: LegalDocument = {
             'The person you talk to: your voice during the call, the Verified badge if you have it, your usernames only if you both share, and any gift you send them.',
             'The person you talk to, if you share a zone: that you’re both in it.',
             'Other Match users: what you post and reply in zones, under a made-up name that is different in every zone. Never your name, handle, age, city or anything else from your profile. Nobody is shown who tapped “I relate”, only how many did.',
+            'The person you plan a date with: the plans you suggest and accept. Nobody else on Match.',
+            'What Temi remembers: only you see it in Match. No one you talk to is shown it, or told that you call her.',
             'Deck staff: the records above, to run Match and handle reports, payments, verification and section requests.',
           ],
         },
@@ -183,6 +225,15 @@ export const MATCH_PRIVACY: LegalDocument = {
               'Reports, blocks, bans and keeping under-18s off Match',
               'Our legitimate interest, and yours, in keeping Match safe',
             ],
+            [
+              'Calls with Temi and the notes she keeps',
+              'To provide the service, when you choose to call her. Clear the notes at any time.',
+            ],
+            ['Planning a date', 'To provide the service, when you both ask for it'],
+            [
+              'Email alerts',
+              'Our legitimate interest in telling you about your dates, your missed calls and when Match opens. Turn each one off in Match or from the link in the email.',
+            ],
             ['Pings', 'Your consent. Turn them off at any time.'],
             ['Your verification selfie', 'Your consent, given when you take it'],
             [
@@ -203,7 +254,14 @@ export const MATCH_PRIVACY: LegalDocument = {
             ['MongoDB Atlas', 'The database Match’s records are stored in.'],
             ['Render', 'Runs the Match server.'],
             ['Vercel', 'Serves the Match website.'],
-            ['Google', 'Sign-in, and public servers that help two browsers find each other.'],
+            [
+              'Google',
+              'Sign-in, public servers that help two browsers find each other, and the AI behind Temi: it receives your voice when you call her, and the words of the call to write her notes.',
+            ],
+            [
+              'Brevo',
+              'Sends email alerts. It receives your email address and what the email says.',
+            ],
             [
               'Cloudflare',
               'Public servers that help two browsers find each other, and a relay that carries a call’s audio when the two networks can’t connect directly. The audio stays encrypted and is never stored.',
@@ -234,6 +292,10 @@ export const MATCH_PRIVACY: LegalDocument = {
             'Your Match profile, credit balance and usernames: until you ask us to delete your account.',
             'Zone posts and replies: until you delete them, or ask us to delete your account. Deleting a post deletes its replies too.',
             'Call records: 12 months.',
+            'Records of calls with Temi: until you ask us to delete your account.',
+            'What Temi remembers: until you clear it, or ask us to delete your account. The words of a call: deleted once her notes are written, usually within a few minutes.',
+            'What Google receives on a call with Temi: up to 55 days, kept by Google.',
+            'Date plans: until you ask us to delete your account.',
             'Reports and bans: 2 years, so a banned person cannot simply come back.',
             'Purchase and top-up records: 5 years.',
             'Your verification selfie: deleted at the decision, usually within a day.',
@@ -269,7 +331,7 @@ export const MATCH_PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'Match is for people 18 and over. If we learn that someone under 18 is using it, we remove their account from Match.',
+          text: 'Match is for people 18 and over. If we learn that someone under 18 is using it, we remove their account from Match. If someone tells Temi they are under 18, the call ends and that account can’t call her again.',
         },
       ],
     },

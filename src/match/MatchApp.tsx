@@ -1413,6 +1413,7 @@ export function MatchApp({
 
   return (
     <Shell
+      ai={screen === 'companion'}
       online={screen === 'loading' ? null : online}
       onHome={profile ? () => screen === 'ended' && setScreen('lobby') : undefined}
     >
@@ -1499,10 +1500,13 @@ function Toast({ notice, onDone }: { notice: string; onDone: () => void }) {
 
 function Shell({
   online,
+  ai,
   onHome,
   children,
 }: {
   online: Online | null;
+  /** On an AI companion's screen, where the promise about recording is Google's to keep. */
+  ai: boolean;
   onHome?: () => void;
   children: ReactNode;
 }) {
@@ -1550,7 +1554,7 @@ function Shell({
         {children}
       </main>
       <footer className="mx-auto w-full max-w-[40rem] px-5 pb-6 text-center text-[11px] leading-relaxed text-white/40">
-        18+ only · Voice only, never recorded ·{' '}
+        18+ only · {ai ? 'AI voice, not a person' : 'Voice only, never recorded'} ·{' '}
         <a href="/terms" className="underline underline-offset-4 hover:text-white/70">
           Terms
         </a>{' '}

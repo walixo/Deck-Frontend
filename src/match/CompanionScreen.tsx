@@ -243,8 +243,16 @@ export function CompanionScreen({
           {companion.notes || 'Nothing yet. After a call, a few short notes appear here.'}
         </p>
         <p className="mt-4 text-[13px] leading-relaxed text-white/55">
-          During a call your voice goes through Match to Google’s AI, which answers. Match doesn’t
-          record it or keep the words, only these notes.
+          During a call your voice goes through Match to Google’s AI, which answers. Match keeps
+          only these notes. Google may keep what was said for up to 55 days to check for misuse.{' '}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            How it works
+          </a>
         </p>
       </section>
     </div>

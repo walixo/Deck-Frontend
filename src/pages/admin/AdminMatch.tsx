@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/States';
 import {
   useMatchAction,
+  useMatchAiBlocks,
   useMatchBrandAction,
   useMatchBrandCards,
   useMatchGiftCardAction,
@@ -53,6 +54,7 @@ const KINDS: Record<string, string> = {
   entry: 'Themed nights',
   badge: 'Verified badges',
   plus: 'Match+',
+  companion: 'AI call time',
 };
 const section = (gender: 'male' | 'female' | null) =>
   gender === 'male' ? 'Men' : gender === 'female' ? 'Women' : '—';
@@ -75,6 +77,7 @@ export function AdminMatch() {
       <BrandCards />
       <Nights />
       <Reports />
+      <AiBlocks />
       <SectionRequests />
     </div>
   );
@@ -331,6 +334,85 @@ function Reports() {
             ))}
           </ul>
         </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * People who told an AI companion they are under 18. The call ended and they
+ * can't call one again until someone here is satisfied that they are an adult.
+ */
+function AiBlocks() {
+  const { data, isLoading, isError } = useMatchAiBlocks();
+  const act = useMatchAction();
+  const [asking, setAsking] = useState<string | null>(null);
+  if (isError) return <EmptyState title="Couldn’t load AI call blocks" description="Try again." />;
+  if (isLoading || !data) return <Skeleton className="h-32 w-full" />;
+  return (
+    <section>
+      <SectionTitle>{`Blocked from AI calls · ${data.length}`}</SectionTitle>
+      {data.length ? (
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {data.map((person) => (
+            <li
+              key={person.userId}
+              className="flex flex-wrap items-center justify-between gap-3 p-4"
+            >
+              <div>
+                <p className="font-medium">
+                  {person.name} <span className="text-[13px] text-muted">{person.email}</span>
+                </p>
+                <p className="text-[13px] text-muted">
+                  Said they’re under 18 {relativeTime(person.at)} ·{' '}
+                  {person.age === null ? 'no age on their profile' : `profile says ${person.age}`}
+                  {person.clearedBefore ? ` · unblocked ${person.clearedBefore}× before` : ''}
+                </p>
+              </div>
+              {asking === person.userId ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px]">Sure they’re 18 or over?</span>
+                  <Button
+                    size="sm"
+                    loading={act.isPending}
+                    onClick={() =>
+                      act.mutate(
+                        { kind: 'unblock-ai', userId: person.userId },
+                        { onSuccess: () => setAsking(null) },
+                      )
+                    }
+                  >
+                    Yes, unblock
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setAsking(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    act.reset();
+                    setAsking(person.userId);
+                  }}
+                >
+                  Unblock
+                </Button>
+              )}
+              {asking === person.userId && act.isError && (
+                <p role="alert" className="w-full text-[13px] text-danger">
+                  That didn’t work. Refresh and try again.
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          title="Nobody blocked"
+          description="People who tell our AI they’re under 18 show up here."
+        />
       )}
     </section>
   );

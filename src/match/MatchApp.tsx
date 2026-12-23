@@ -8,6 +8,7 @@ import {
   matchApi,
   MatchLine,
   type MatchEvent,
+  type MatchCompanions,
   type MatchGift,
   type MatchGiftCard,
   type MatchGiftCards,
@@ -57,6 +58,7 @@ import {
 import { isIOS, subscribeToPings, unsubscribeFromPings, useWakeLock } from './device';
 import { TwoOrbs } from './TwoOrbs';
 import { VoiceCall } from './voiceCall';
+import { CompanionScreen } from './CompanionScreen';
 import { VoiceOrb } from './VoiceOrb';
 
 /**
@@ -86,6 +88,7 @@ type Screen =
   | 'connecting'
   | 'live'
   | 'ended'
+  | 'companion'
   | 'paused';
 
 interface CallInfo {
@@ -227,13 +230,17 @@ export function MatchApp({
   /* "Go on a date" for the call that just ended: asked by this person, and by both. */
   const [dateAsk, setDateAsk] = useState({ said: false, mutual: false });
   const [dates, setDates] = useState<MatchDate[]>([]);
+  /* The AI companions, which one is open, and whether leaving them is to top up. */
+  const [companions, setCompanions] = useState<MatchCompanions | null>(null);
+  const [companionId, setCompanionId] = useState<string | null>(null);
+  const [toWallet, setToWallet] = useState(false);
   /* The date whose plan is being written, in the planner sheet. */
   const [planning, setPlanning] = useState<MatchDate | null>(null);
   /* A call back ringing, either way, with when it stops on this device's clock. */
   const [ring, setRing] = useState<(MatchRing & { until: number }) | null>(null);
   const [recap, setRecap] = useState<MatchRecap | null>(null);
   const now = useNow(screen === 'live' || screen === 'ended');
-  useWakeLock(screen === 'connecting' || screen === 'live');
+  useWakeLock(screen === 'connecting' || screen === 'live' || screen === 'companion');
   /* Music everywhere but a call — and not while a call is being set up. */
   useMusic(['signedOut', 'setup', 'lobby', 'waiting', 'ended'].includes(screen));
 
@@ -255,6 +262,13 @@ export function MatchApp({
     void matchApi
       .matches()
       .then(setMatches)
+      .catch(() => undefined);
+  }, []);
+
+  const refreshCompanions = useCallback(() => {
+    void matchApi
+      .companions()
+      .then(setCompanions)
       .catch(() => undefined);
   }, []);
 
@@ -597,8 +611,10 @@ export function MatchApp({
 
   /* The streak and the evening's numbers, fresh each time the lobby shows. */
   useEffect(() => {
-    if (screen === 'lobby') refreshRecap();
-  }, [screen, refreshRecap]);
+    if (screen !== 'lobby') return;
+    refreshRecap();
+    refreshCompanions();
+  }, [screen, refreshRecap, refreshCompanions]);
 
   /* Start-up: who this is, if they are signed in. */
   useEffect(() => {
@@ -1244,6 +1260,8 @@ export function MatchApp({
 
   const plusActive = Boolean(wallet?.plusUntil ?? profile?.plusUntil);
 
+  const companion = companions?.companions.find((entry) => entry.id === companionId);
+
   let body: ReactNode = null;
   if (screen === 'loading') body = <Pulse />;
   else if (screen === 'signedOut') body = <SignedOut online={online} gift={Boolean(redeemCode)} />;
@@ -1258,6 +1276,13 @@ export function MatchApp({
         wallet={wallet}
         pending={pending}
         onFind={() => void look()}
+        companions={companions}
+        onCompanion={(chosen) => {
+          setCompanionId(chosen.id);
+          setNotice('');
+          setScreen('companion');
+        }}
+        startIn={toWallet ? 'wallet' : null}
         zones={zones}
         onZones={(change) =>
           setZones((current) =>
@@ -1292,6 +1317,28 @@ export function MatchApp({
         onSaveSetting={saveSetting}
         recap={recap}
         invite={invite}
+        onNotice={setNotice}
+      />
+    );
+  else if (screen === 'companion' && profile && companions && companion)
+    body = (
+      <CompanionScreen
+        companion={companion}
+        secondMinor={companions.secondMinor}
+        creditMinor={wallet?.creditMinor ?? profile.creditMinor}
+        onBack={() => setScreen('lobby')}
+        onTopUp={() => {
+          setToWallet(true);
+          setScreen('lobby');
+          /* Read once, as the lobby appears; the next visit starts as usual. */
+          window.setTimeout(() => setToWallet(false), 0);
+        }}
+        onForgot={refreshCompanions}
+        onSpent={() => {
+          refreshWallet();
+          /* The notes are written after the call, which takes a few seconds. */
+          window.setTimeout(refreshCompanions, 8000);
+        }}
         onNotice={setNotice}
       />
     );

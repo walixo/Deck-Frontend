@@ -8,6 +8,8 @@ import { EntryCard, TonightBanner } from '../money';
 import { other, people, plural, timeOf } from '../util';
 import { EYEBROW, PRIMARY } from '../styles';
 import type {
+  MatchCompanion,
+  MatchCompanions,
   MatchBrandCards,
   MatchBrandOrder,
   MatchGift,
@@ -53,6 +55,9 @@ export function Lobby({
   wallet,
   pending,
   onFind,
+  companions,
+  onCompanion,
+  startIn = null,
   zones,
   onZones,
   onFindIn,
@@ -91,6 +96,10 @@ export function Lobby({
   wallet: MatchWallet | null;
   pending: string | null;
   onFind: () => void;
+  companions: MatchCompanions | null;
+  onCompanion: (companion: MatchCompanion) => void;
+  /** Opens straight into the wallet, for someone sent here to top up. */
+  startIn?: 'wallet' | null;
   /** Every zone and which they are in; null until loaded. */
   zones: MatchZones | null;
   onZones: (change: MatchZones | ((current: MatchZones) => MatchZones)) => void;
@@ -128,7 +137,7 @@ export function Lobby({
   invite: MatchInvite | null;
   onNotice: (text: string) => void;
 }) {
-  const [drawer, setDrawer] = useState<'wallet' | 'you' | 'zones' | null>(null);
+  const [drawer, setDrawer] = useState<'wallet' | 'you' | 'zones' | null>(startIn);
   const [walletAt, setWalletAt] = useState<'usage' | 'invite'>();
   const datesSection = useRef<HTMLDivElement>(null);
   /* The tiles sit well down the lobby, so a drawer opens from its own top
@@ -324,6 +333,8 @@ export function Lobby({
         dates={dates}
         invite={invite}
         zones={zones}
+        companions={companions}
+        onCompanion={onCompanion}
         onZones={() => setDrawer('zones')}
         onWallet={(at) => {
           setWalletAt(at);

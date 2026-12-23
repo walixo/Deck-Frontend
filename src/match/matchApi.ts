@@ -201,8 +201,24 @@ export interface MatchWallet {
   ledger: { kind: string; amountMinor: number; note: string; at: string }[];
 }
 
+/** An AI companion, and what they remember about this person. */
+export interface MatchCompanion {
+  id: string;
+  name: string;
+  about: string;
+  /** Short lines kept between calls; empty before the first. */
+  notes: string;
+  calls: number;
+}
+export interface MatchCompanions {
+  /** What a second costs, kobo. */
+  secondMinor: number;
+  /** Empty where AI calls are off. */
+  companions: MatchCompanion[];
+}
+
 export type MatchSpendPeriod = 'month' | 'last' | 'week';
-export type MatchSpendGroup = 'calls' | 'gifts' | 'plus' | 'nights';
+export type MatchSpendGroup = 'calls' | 'companion' | 'gifts' | 'plus' | 'nights';
 
 /** Where their credit went over a period, for the Wallet's usage card. Kobo throughout. */
 export interface MatchSpending {
@@ -423,6 +439,12 @@ export type MatchEvent =
   | 'zone';
 
 export const matchApi = {
+  companions: () => request<MatchCompanions>('get', '/match/companions'),
+  /** A one-use pass for the call's WebSocket, good for half a minute. */
+  callCompanion: (id: string) =>
+    request<{ ticket: string }>('post', `/match/companions/${id}/calls`),
+  forgetCompanion: (id: string) =>
+    request<{ cleared: boolean }>('delete', `/match/companions/${id}/memory`),
   online: () => request<Online>('get', '/match/online'),
   me: () => request<MatchProfile | null>('get', '/match/me'),
   create: (

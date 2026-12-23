@@ -24,6 +24,7 @@ const PERIODS: { id: MatchSpendPeriod; name: string }[] = [
 
 const GROUPS: Record<MatchSpendGroup, { name: string; color: string }> = {
   calls: { name: 'Extra time', color: '#ff5c8a' },
+  companion: { name: 'AI calls', color: '#7a98ff' },
   gifts: { name: 'Gifts', color: '#ff9db5' },
   plus: { name: 'Match+', color: '#b77cff' },
   nights: { name: 'Themed nights', color: '#8a7f8f' },

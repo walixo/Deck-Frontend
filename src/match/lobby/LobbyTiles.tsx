@@ -5,6 +5,8 @@ import { naira } from '../credit';
 import { dayName, timeName } from '../dateWords';
 import {
   matchApi,
+  type MatchCompanion,
+  type MatchCompanions,
   type MatchDate,
   type MatchInvite,
   type MatchProfile,
@@ -42,6 +44,8 @@ export function LobbyTiles({
   dates,
   invite,
   zones,
+  companions,
+  onCompanion,
   onZones,
   onWallet,
   onYou,
@@ -53,6 +57,9 @@ export function LobbyTiles({
   dates: MatchDate[];
   invite: MatchInvite | null;
   zones: MatchZones | null;
+  /** The AI companions; null until loaded or where they are off. */
+  companions: MatchCompanions | null;
+  onCompanion: (companion: MatchCompanion) => void;
   onZones: () => void;
   /** Opens the wallet, at one of its cards if asked. */
   onWallet: (at?: 'usage' | 'invite') => void;
@@ -82,6 +89,26 @@ export function LobbyTiles({
           <ZonesTile zones={zones} onOpen={onZones} />
         </Arrive>
       )}
+
+      {companions?.companions.map((companion) => (
+        <Arrive key={companion.id} seen={seen} order={1}>
+          <button
+            type="button"
+            onClick={() => onCompanion(companion)}
+            className={cn(GLASS, 'flex items-center gap-4 p-4')}
+          >
+            <span className="size-12 shrink-0 rounded-full bg-[radial-gradient(circle_at_32%_28%,#ffe3c4,#ff9c40_38%,#ff5c8a_70%,#7a4dff)] shadow-[0_0_22px_rgb(255_156_64_/_0.35)]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-medium leading-tight tracking-[-0.02em]">
+                Talk to {companion.name}, our AI
+              </span>
+              <span className="mt-1 block text-[13px] leading-tight opacity-65 tabular-nums">
+                Any time of day, {naira(companions.secondMinor)} a second
+              </span>
+            </span>
+          </button>
+        </Arrive>
+      ))}
 
       <div className="grid grid-cols-2 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none sm:gap-3">
         <Arrive seen={seen} order={2}>

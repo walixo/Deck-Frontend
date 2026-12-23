@@ -22,6 +22,8 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:4200',
         changeOrigin: true,
+        // AI calls on Match are a WebSocket.
+        ws: true,
       },
       // GameID's discovery document lives at the issuer's root, as OIDC requires;
       // production rewrites it the same way (vercel.json).

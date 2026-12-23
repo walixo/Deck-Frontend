@@ -40,6 +40,7 @@ const ACTION_STYLE: Record<AuditAction, { label: string; tone: string }> = {
     label: 'Match section request declined',
     tone: 'bg-surface-2 text-body',
   },
+  'match.ai.unblocked': { label: 'Match AI calls unblocked', tone: 'bg-surface-2 text-body' },
   'match.night.saved': { label: 'Match night saved', tone: 'bg-surface-2 text-body' },
   'match.night.removed': { label: 'Match night removed', tone: 'bg-surface-2 text-body' },
   'match.verification.approved': {

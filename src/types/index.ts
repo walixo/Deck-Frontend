@@ -628,6 +628,7 @@ export const AUDIT_ACTIONS = [
   'match.reports.dismissed',
   'match.section.changed',
   'match.section.declined',
+  'match.ai.unblocked',
   'match.night.saved',
   'match.night.removed',
   'match.verification.approved',

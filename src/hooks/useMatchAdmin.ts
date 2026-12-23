@@ -54,12 +54,27 @@ export interface MatchSectionRequest {
   at: string | null;
 }
 
+/** Someone who told an AI companion they are under 18, so can't call one. */
+export interface MatchAiBlock {
+  userId: string;
+  name: string;
+  email: string;
+  /** The age they typed when they set up Match. */
+  age: number | null;
+  at: string;
+  /** Times staff let them back before. */
+  clearedBefore: number;
+}
+
 export interface MatchRevenue {
   days: number;
   /** Credit spent, net of refunds: what Match earned. Kobo. */
   spentMinor: number;
   byKind: Partial<
-    Record<'minute' | 'gift' | 'entry' | 'badge' | 'plus', { minor: number; count: number }>
+    Record<
+      'minute' | 'gift' | 'entry' | 'badge' | 'plus' | 'companion',
+      { minor: number; count: number }
+    >
   >;
   topupsMinor: number;
   topups: number;
@@ -153,6 +168,7 @@ const keys = {
   stats: (days: number) => ['admin', 'match', 'stats', days] as const,
   reports: ['admin', 'match', 'reports'] as const,
   sections: ['admin', 'match', 'sections'] as const,
+  aiBlocks: ['admin', 'match', 'ai-blocks'] as const,
   revenue: (days: number) => ['admin', 'match', 'revenue', days] as const,
   nights: ['admin', 'match', 'nights'] as const,
   verifications: ['admin', 'match', 'verifications'] as const,
@@ -346,14 +362,21 @@ export function useMatchSectionRequests() {
   });
 }
 
-/** Every staff action: pause, unpause, dismiss, switch section, decline. */
+export function useMatchAiBlocks() {
+  return useQuery({
+    queryKey: keys.aiBlocks,
+    queryFn: () => request<MatchAiBlock[]>('get', '/admin/match/ai-blocks'),
+  });
+}
+
+/** Every staff action: pause, unpause, dismiss, switch section, decline, unblock AI calls. */
 export function useMatchAction() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (
       action:
         | { kind: 'pause'; userId: string; days: number }
-        | { kind: 'unpause' | 'dismiss' | 'decline'; userId: string }
+        | { kind: 'unpause' | 'dismiss' | 'decline' | 'unblock-ai'; userId: string }
         | { kind: 'section'; userId: string; gender: 'male' | 'female' }
         | { kind: 'remove-post'; postId: string },
     ) => {
@@ -364,6 +387,7 @@ export function useMatchAction() {
       if (action.kind === 'pause') return request('post', `${base}/pause`, { days: action.days });
       if (action.kind === 'unpause') return request('post', `${base}/unpause`);
       if (action.kind === 'dismiss') return request('post', `${base}/dismiss`);
+      if (action.kind === 'unblock-ai') return request('delete', `${base}/ai-block`);
       if (action.kind === 'section') {
         return request('patch', `${base}/section`, { gender: action.gender });
       }
@@ -372,6 +396,7 @@ export function useMatchAction() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.reports });
       void client.invalidateQueries({ queryKey: keys.sections });
+      void client.invalidateQueries({ queryKey: keys.aiBlocks });
     },
   });
 }

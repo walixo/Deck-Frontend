@@ -19,7 +19,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Match', {
       body: data.body || 'Someone is on Match right now.',
       icon: '/match-icon-192.png',
-      badge: '/match-icon-192.png',
+      /* Android draws only this one's outline, in its own colour. */
+      badge: '/match-badge-96.png',
       tag: 'match-free',
       renotify: true,
       data: { url: data.url || '/' },

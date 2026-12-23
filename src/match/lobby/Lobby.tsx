@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MorphShape } from '@/components/deckgames/MorphShape';
 import { cn } from '@/lib/utils';
 import { isIOS } from '../device';
@@ -33,6 +33,9 @@ import { PolicyNotice } from './PolicyNotice';
 import { WalletDrawer } from './WalletDrawer';
 import { YouDrawer } from './YouDrawer';
 import { ZonesDrawer } from './zones/ZonesDrawer';
+
+/** Where in the lobby something can send you. */
+export type LobbyPlace = 'wallet' | 'zones' | 'dates' | 'matches';
 
 /**
  * The lobby: whether you can talk to someone right now, and who you already
@@ -99,8 +102,8 @@ export function Lobby({
   onFind: () => void;
   companions: MatchCompanions | null;
   onCompanion: (companion: MatchCompanion) => void;
-  /** Opens straight into the wallet, for someone sent here to top up. */
-  startIn?: 'wallet' | null;
+  /** Where to open: a drawer, or a part of the lobby. For someone sent here to top up, or by the bell. */
+  startIn?: LobbyPlace | null;
   /** Every zone and which they are in; null until loaded. */
   zones: MatchZones | null;
   onZones: (change: MatchZones | ((current: MatchZones) => MatchZones)) => void;
@@ -138,9 +141,17 @@ export function Lobby({
   invite: MatchInvite | null;
   onNotice: (text: string) => void;
 }) {
-  const [drawer, setDrawer] = useState<'wallet' | 'you' | 'zones' | null>(startIn);
+  const [drawer, setDrawer] = useState<'wallet' | 'you' | 'zones' | null>(
+    startIn === 'wallet' || startIn === 'zones' ? startIn : null,
+  );
   const [walletAt, setWalletAt] = useState<'usage' | 'invite'>();
   const datesSection = useRef<HTMLDivElement>(null);
+  const matchesSection = useRef<HTMLDivElement>(null);
+  const [place] = useState(startIn);
+  useEffect(() => {
+    const part = place === 'dates' ? datesSection : place === 'matches' ? matchesSection : null;
+    part?.current?.scrollIntoView({ block: 'center' });
+  }, [place]);
   /* The tiles sit well down the lobby, so a drawer opens from its own top
      rather than at the lobby's scroll. The wallet then moves to a card if asked. */
   useLayoutEffect(() => {
@@ -334,16 +345,18 @@ export function Lobby({
       />
 
       {matches.length > 0 && (
-        <MatchList
-          matches={matches}
-          wallet={wallet}
-          pending={pending}
-          canCall={canCall}
-          ringing={ringing}
-          opensAt={online && !online.hours.open ? timeOf(online.hours.opensAt) : '8pm'}
-          onCall={onCallBack}
-          onGift={onGift}
-        />
+        <div ref={matchesSection}>
+          <MatchList
+            matches={matches}
+            wallet={wallet}
+            pending={pending}
+            canCall={canCall}
+            ringing={ringing}
+            opensAt={online && !online.hours.open ? timeOf(online.hours.opensAt) : '8pm'}
+            onCall={onCallBack}
+            onGift={onGift}
+          />
+        </div>
       )}
 
       {/* The rest of Match, below tonight and the people you met. */}

@@ -50,6 +50,18 @@ export function mountMatch(root: HTMLElement) {
     );
     return;
   }
+  /* A workbench nobody is sent to, so only loaded when asked for. */
+  if (page === 'styleguide') {
+    document.title = 'Style guide · Match';
+    void import('./MatchStyleguide').then(({ MatchStyleguide }) =>
+      createRoot(root).render(
+        <StrictMode>
+          <MatchStyleguide />
+        </StrictMode>,
+      ),
+    );
+    return;
+  }
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
   const query = new URLSearchParams(window.location.search);
   const error = query.get('error') ?? '';

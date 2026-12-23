@@ -27,7 +27,7 @@ import type {
   Online,
 } from '../matchApi';
 import { Countdown } from './Countdown';
-import { LobbyTiles } from './LobbyTiles';
+import { LobbyTiles, QuickTiles } from './LobbyTiles';
 import { MatchList } from './MatchList';
 import { PolicyNotice } from './PolicyNotice';
 import { WalletDrawer } from './WalletDrawer';
@@ -316,6 +316,23 @@ export function Lobby({
         </div>
       )}
 
+      <QuickTiles
+        profile={profile}
+        wallet={wallet}
+        dates={dates}
+        invite={invite}
+        onWallet={(at) => {
+          setWalletAt(at);
+          setDrawer('wallet');
+        }}
+        onYou={() => setDrawer('you')}
+        onDates={() =>
+          datesSection.current
+            ? datesSection.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            : onNotice('After a full call, tap “Go on a date”. If they do too, you plan it here.')
+        }
+      />
+
       {matches.length > 0 && (
         <MatchList
           matches={matches}
@@ -334,22 +351,14 @@ export function Lobby({
         profile={profile}
         wallet={wallet}
         plus={plus}
-        dates={dates}
-        invite={invite}
         zones={zones}
         companions={companions}
         onCompanion={onCompanion}
         onZones={() => setDrawer('zones')}
-        onWallet={(at) => {
-          setWalletAt(at);
+        onWallet={() => {
+          setWalletAt(undefined);
           setDrawer('wallet');
         }}
-        onYou={() => setDrawer('you')}
-        onDates={() =>
-          datesSection.current
-            ? datesSection.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            : onNotice('After a full call, tap “Go on a date”. If they do too, you plan it here.')
-        }
       />
     </div>
   );

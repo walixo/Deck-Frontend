@@ -16,9 +16,9 @@ import {
 import { ZoneOrb } from './zones/ZoneOrb';
 
 /**
- * The ways out of the lobby: the wallet as a white card across the top, your
- * zones beneath it, then
- * your dates, you, your usage and inviting a friend as frosted tiles. A tile
+ * The ways out of the lobby, in two groups with your matches between them.
+ * `QuickTiles`: your dates, you, your usage and inviting a friend. `LobbyTiles`:
+ * the wallet as a white card, your zones, and the AI companions. A frosted tile
  * turns white and lifts while you are on it. They come into focus one after
  * another the first time they are seen, and each says one true thing about you
  * rather than describing the screen behind it.
@@ -37,50 +37,116 @@ const GLASS = cn(
   FOCUS,
 );
 
-export function LobbyTiles({
+/** Your dates, you, your usage and inviting a friend: above the people you met. */
+export function QuickTiles({
   profile,
   wallet,
-  plus,
   dates,
   invite,
-  zones,
-  companions,
-  onCompanion,
-  onZones,
+  spentMinor,
   onWallet,
   onYou,
   onDates,
 }: {
-  profile: MatchProfile;
+  profile: Pick<MatchProfile, 'handle' | 'city'>;
   wallet: MatchWallet | null;
-  plus: boolean;
   dates: MatchDate[];
   invite: MatchInvite | null;
-  zones: MatchZones | null;
-  /** The AI companions; null until loaded or where they are off. */
-  companions: MatchCompanions | null;
-  onCompanion: (companion: MatchCompanion) => void;
-  onZones: () => void;
-  /** Opens the wallet, at one of its cards if asked. */
-  onWallet: (at?: 'usage' | 'invite') => void;
+  /** This month's spending, where it is already known; fetched otherwise. */
+  spentMinor?: number;
+  /** Opens the wallet at one of its cards. */
+  onWallet: (at: 'usage' | 'invite') => void;
   onYou: () => void;
   onDates: () => void;
 }) {
-  const spent = useSpentThisMonth(Boolean(wallet));
+  const fetched = useSpentThisMonth(Boolean(wallet) && spentMinor === undefined);
+  const spent = spentMinor ?? fetched;
   const [nav, seen] = useInView<HTMLElement>();
   const set = dates.find((date) => date.status === 'set' && date.plan);
   const waiting = dates.find((date) => date.status === 'planning');
 
   return (
-    <nav ref={nav} aria-label="More in Match" className="space-y-2.5 sm:space-y-3">
+    <nav ref={nav} aria-label="Dates, you, usage and invites">
+      <div className="grid grid-cols-2 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none sm:gap-3">
+        <Arrive seen={seen} order={0}>
+          <SmallTile
+            icon={<PairIcon />}
+            title="Your dates"
+            onOpen={onDates}
+            note={
+              set?.plan
+                ? `${dayName(set.plan.day)} at ${timeName(set.plan.time)}`
+                : waiting
+                  ? 'One to plan'
+                  : 'Start with a call'
+            }
+          />
+        </Arrive>
+        <Arrive seen={seen} order={1}>
+          <SmallTile
+            icon={<PersonIcon />}
+            title="You"
+            onOpen={onYou}
+            note={profile.handle ? `@${profile.handle}` : profile.city || 'Choose your handle'}
+          />
+        </Arrive>
+        {wallet && (
+          /* Across both columns on a phone, when it would sit alone on its row. */
+          <Arrive seen={seen} order={2} className={invite ? undefined : 'max-sm:col-span-2'}>
+            <SmallTile
+              icon={<BarsIcon />}
+              title="Usage"
+              onOpen={() => onWallet('usage')}
+              note={spent === null ? 'Where credit goes' : `${naira(spent)} this month`}
+            />
+          </Arrive>
+        )}
+        {wallet && invite && (
+          <Arrive seen={seen} order={3}>
+            <SmallTile
+              icon={<PlusIcon />}
+              title="Invite a friend"
+              onOpen={() => onWallet('invite')}
+              note={
+                invite.bonusMinor > 0
+                  ? `${naira(invite.bonusMinor)} for you both`
+                  : 'Share your link'
+              }
+            />
+          </Arrive>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+export function LobbyTiles({
+  profile,
+  wallet,
+  plus,
+  zones,
+  companions,
+  onCompanion,
+  onZones,
+  onWallet,
+}: {
+  profile: Pick<MatchProfile, 'billing'>;
+  wallet: MatchWallet | null;
+  plus: boolean;
+  zones: MatchZones | null;
+  /** The AI companions; null until loaded or where they are off. */
+  companions: MatchCompanions | null;
+  onCompanion: (companion: MatchCompanion) => void;
+  onZones: () => void;
+  onWallet: () => void;
+}) {
+  const [nav, seen] = useInView<HTMLElement>();
+
+  return (
+    <nav ref={nav} aria-label="Wallet, zones and AI" className="space-y-2.5 sm:space-y-3">
       {wallet && (
         <Arrive seen={seen} order={0}>
-          <WalletTile
-            wallet={wallet}
-            billing={profile.billing}
-            plus={plus}
-            onOpen={() => onWallet()}
-          />
+          <WalletTile wallet={wallet} billing={profile.billing} plus={plus} onOpen={onWallet} />
         </Arrive>
       )}
 
@@ -91,7 +157,7 @@ export function LobbyTiles({
       )}
 
       {companions?.companions.map((companion) => (
-        <Arrive key={companion.id} seen={seen} order={1}>
+        <Arrive key={companion.id} seen={seen} order={2}>
           <button
             type="button"
             onClick={() => onCompanion(companion)}
@@ -109,56 +175,6 @@ export function LobbyTiles({
           </button>
         </Arrive>
       ))}
-
-      <div className="grid grid-cols-2 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none sm:gap-3">
-        <Arrive seen={seen} order={2}>
-          <SmallTile
-            icon={<PairIcon />}
-            title="Your dates"
-            onOpen={onDates}
-            note={
-              set?.plan
-                ? `${dayName(set.plan.day)} at ${timeName(set.plan.time)}`
-                : waiting
-                  ? 'One to plan'
-                  : 'Start with a call'
-            }
-          />
-        </Arrive>
-        <Arrive seen={seen} order={3}>
-          <SmallTile
-            icon={<PersonIcon />}
-            title="You"
-            onOpen={onYou}
-            note={profile.handle ? `@${profile.handle}` : profile.city || 'Choose your handle'}
-          />
-        </Arrive>
-        {wallet && (
-          /* Across both columns on a phone, when it would sit alone on its row. */
-          <Arrive seen={seen} order={4} className={invite ? undefined : 'max-sm:col-span-2'}>
-            <SmallTile
-              icon={<BarsIcon />}
-              title="Usage"
-              onOpen={() => onWallet('usage')}
-              note={spent === null ? 'Where credit goes' : `${naira(spent)} this month`}
-            />
-          </Arrive>
-        )}
-        {wallet && invite && (
-          <Arrive seen={seen} order={5}>
-            <SmallTile
-              icon={<PlusIcon />}
-              title="Invite a friend"
-              onOpen={() => onWallet('invite')}
-              note={
-                invite.bonusMinor > 0
-                  ? `${naira(invite.bonusMinor)} for you both`
-                  : 'Share your link'
-              }
-            />
-          </Arrive>
-        )}
-      </div>
     </nav>
   );
 }

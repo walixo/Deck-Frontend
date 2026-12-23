@@ -1,9 +1,19 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/Button';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/States';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  PageCount,
+  Rows,
+  Tabs,
+  Tag,
+  type Tone,
+} from '@/components/admin/ui';
 import { useAdminOrders, useAdvanceOrder } from '@/hooks/useAdmin';
-import { formatMoney, orderStatusLabel, ORDER_STATUS_TONE } from '@/lib/utils';
+import { formatMoney, orderStatusLabel } from '@/lib/utils';
 import type { AdminOrder, OrderStatus } from '@/types';
 
 const FILTERS: { value: string; label: string }[] = [
@@ -18,6 +28,14 @@ const FILTERS: { value: string; label: string }[] = [
 const ADVANCE: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
   paid: { next: 'shipped', label: 'Mark shipped' },
   shipped: { next: 'delivered', label: 'Mark delivered' },
+};
+
+const TONES: Record<OrderStatus, Tone> = {
+  awaiting_payment: 'neutral',
+  paid: 'orange',
+  shipped: 'blue',
+  delivered: 'green',
+  cancelled: 'neutral',
 };
 
 const dateOf = (value: string) =>
@@ -35,34 +53,36 @@ const dateOf = (value: string) =>
  */
 export function AdminOrders() {
   const [status, setStatus] = useState('paid');
-  const { data: orders, isLoading } = useAdminOrders(status);
+  const { data: orders, isLoading, error, refetch } = useAdminOrders(status);
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <button
-            key={filter.value || 'all'}
-            type="button"
-            onClick={() => setStatus(filter.value)}
-            aria-pressed={status === filter.value}
-            className={`rounded-2xl px-3 py-1.5 font-mono text-[12px] font-medium uppercase tracking-[0.06em] transition-colors duration-300 ${
-              status === filter.value ? 'glass-ink' : 'glass-secondary text-muted hover:text-body'
-            }`}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-4">
+      {orders && (
+        <PageCount>
+          {orders.meta.total} {orders.meta.total === 1 ? 'order' : 'orders'}
+        </PageCount>
+      )}
+      <Tabs label="Orders to show" value={status} options={FILTERS} onChange={setStatus} />
 
       {isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-28 w-full" />
-          ))}
-        </div>
-      ) : !orders?.data.length ? (
-        <EmptyState
+        <Loading className="h-28" />
+      ) : !orders ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : orders.data.length ? (
+        <>
+          <Rows>
+            {orders.data.map((order) => (
+              <li key={order.id}>
+                <OrderRow order={order} />
+              </li>
+            ))}
+          </Rows>
+          <p className="font-mono text-[12px] text-muted">
+            Showing {orders.data.length} of {orders.meta.total}
+          </p>
+        </>
+      ) : (
+        <Empty
           title="No orders here"
           description={
             status === 'paid'
@@ -70,14 +90,6 @@ export function AdminOrders() {
               : 'Nothing matches that filter yet.'
           }
         />
-      ) : (
-        <ul className="space-y-3">
-          {orders.data.map((order) => (
-            <li key={order.id}>
-              <OrderRow order={order} />
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );
@@ -99,52 +111,45 @@ function OrderRow({ order }: { order: AdminOrder }) {
   };
 
   return (
-    <article className="rounded-slab border border-line bg-surface p-4 shadow-hard">
+    <article className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-base">{order.reference}</h3>
-            <span
-              className={`rounded-full border border-line px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] ${ORDER_STATUS_TONE[order.status]}`}
-            >
-              {orderStatusLabel(order.status)}
-            </span>
+            <h2 className="font-mono text-[14px] tracking-normal">{order.reference}</h2>
+            <Tag tone={TONES[order.status]}>{orderStatusLabel(order.status)}</Tag>
           </div>
-
-          <p className="mt-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
-            {dateOf(order.createdAt)} &middot; {order.buyer?.name ?? order.email}
-          </p>
-
-          <p className="mt-2 text-sm text-muted">
+          <Meta className="mt-1">
+            {dateOf(order.createdAt)} · {order.buyer?.name ?? order.email}
+          </Meta>
+          <p className="mt-2 text-[13px] text-[#c4c4c4]">
             {order.shippingAddress.fullName}, {order.shippingAddress.line1},{' '}
             {order.shippingAddress.city} {order.shippingAddress.postcode},{' '}
             {order.shippingAddress.country}
           </p>
-
-          <ul className="mt-2 space-y-0.5 font-mono text-[11px] text-muted">
+          <ul className="mt-1.5 space-y-0.5 text-[13px] text-muted">
             {order.lines.map((line) => (
               <li key={line.sku}>
-                {line.quantity} &times; {line.name}
+                <span className="font-mono">{line.quantity} ×</span> {line.name}
                 {line.size ? ` (${line.size})` : ''}
-                {line.sellerId ? '' : ' — Deck stock'}
+                {line.sellerId ? '' : ', Deck stock'}
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="shrink-0 text-right">
-          <p className="font-display text-lg tabular-nums">
+        <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+          <p className="font-mono text-[17px] tabular-nums">
             {formatMoney(order.totalMinor, order.currency)}
           </p>
-          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
+          <Meta>
             {order.sellerCount > 0
               ? `${order.sellerCount} ${order.sellerCount === 1 ? 'maker' : 'makers'}`
               : 'Deck stock'}
-          </p>
+          </Meta>
           {step && (
             <Button
               size="sm"
-              className="mt-3"
+              className="mt-2"
               onClick={() => void move()}
               loading={advance.isPending}
             >
@@ -153,15 +158,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
           )}
         </div>
       </div>
-
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 border border-line bg-edge px-3 py-2 font-mono text-[11px] font-medium uppercase text-canvas"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
     </article>
   );
 }

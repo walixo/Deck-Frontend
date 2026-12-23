@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request, requestWithMeta } from '@/lib/api';
 import type {
+  AdminInsights,
   AdminOrder,
   AdminOverview,
   AdminUser,
@@ -12,6 +13,7 @@ import type {
 
 export const adminKeys = {
   overview: () => ['admin-overview'] as const,
+  insights: () => ['admin-insights'] as const,
   users: (search: string, role: string) => ['admin-users', search, role] as const,
   orders: (status: string) => ['admin-orders', status] as const,
   audit: (action: string, actor: string) => ['admin-audit', action, actor] as const,
@@ -21,6 +23,15 @@ export function useAdminOverview(enabled = true) {
   return useQuery({
     queryKey: adminKeys.overview(),
     queryFn: () => request<AdminOverview>('get', '/admin/overview'),
+    enabled,
+  });
+}
+
+/** Twelve months of history, period comparisons, and the other queues' counts. */
+export function useAdminInsights(enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.insights(),
+    queryFn: () => request<AdminInsights>('get', '/admin/insights'),
     enabled,
   });
 }

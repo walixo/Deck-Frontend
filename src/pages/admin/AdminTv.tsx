@@ -1,9 +1,17 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { useAsk } from '@/components/admin/context';
+import {
+  Button,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Note,
+  PageCount,
+  PageIntro,
+  Panel,
+  Tag,
+} from '@/components/admin/ui';
 import { Input, Select, Textarea } from '@/components/ui/Field';
-import { SectionSkeleton } from '@/components/ui/Skeleton';
-import { ErrorState, InlineAlert } from '@/components/ui/States';
 import { tvUrl } from '@/lib/siblings';
 import { cn } from '@/lib/utils';
 import { lagosDay, lagosTime, runtime, WEEKDAYS } from '@/tv/time';
@@ -38,40 +46,36 @@ import {
 export function AdminTv() {
   const overview = useTvAdmin();
 
-  if (overview.isLoading) return <SectionSkeleton />;
-  if (overview.error || !overview.data) {
-    return (
-      <ErrorState
-        message={overview.error?.message ?? 'Could not load Deck TV'}
-        onRetry={() => void overview.refetch()}
-      />
-    );
+  if (overview.isLoading) return <Loading rows={4} className="h-48" />;
+  if (!overview.data) {
+    return <LoadError error={overview.error} onRetry={() => void overview.refetch()} />;
   }
   const data = overview.data;
 
   return (
-    <div className="space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="display-tight text-3xl">Deck TV</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-            Shows, episodes and the schedule. Viewers join whatever is on at the right point, so
-            everyone watching sees the same moment. All times are Lagos.
-          </p>
-        </div>
-        <a
-          href={tvUrl()}
-          className="glass-secondary px-4 py-2 font-mono text-[11px] uppercase tracking-[0.12em]"
-        >
-          Open Deck TV
-        </a>
-      </header>
+    <div className="space-y-6">
+      <PageCount>
+        {data.shows.length} {data.shows.length === 1 ? 'show' : 'shows'}
+      </PageCount>
+      <PageIntro
+        action={
+          <a
+            href={tvUrl()}
+            className="inline-flex h-10 items-center rounded-[10px] border border-[var(--glass-edge)] bg-surface-2 px-4 text-[13px] font-medium hover:bg-deep"
+          >
+            Open Deck TV
+          </a>
+        }
+      >
+        Shows, episodes and the schedule. Viewers join whatever is on at the right point, so
+        everyone watching sees the same moment. All times are Lagos.
+      </PageIntro>
 
       {!data.streamConfigured && (
-        <InlineAlert>
+        <Note>
           Cloudflare Stream is not set up on the server, so episodes can only be added by link. Set
           CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STREAM_API_TOKEN to upload files.
-        </InlineAlert>
+        </Note>
       )}
 
       <Shows data={data} />
@@ -87,6 +91,7 @@ export function AdminTv() {
 function Shows({ data }: { data: AdminOverview }) {
   const create = useCreateShow();
   const remove = useDeleteShow();
+  const ask = useAsk();
   const [title, setTitle] = useState('');
   const [host, setHost] = useState('');
   const [description, setDescription] = useState('');
@@ -106,14 +111,14 @@ function Shows({ data }: { data: AdminOverview }) {
   };
 
   return (
-    <Card className="space-y-5 p-6">
-      <h2 className="text-lg font-medium">Shows</h2>
+    <Panel className="space-y-5 p-4 sm:p-5">
+      <h2 className="text-[15px]">Shows</h2>
       {data.shows.length > 0 && (
         <ul className="divide-y divide-line">
           {data.shows.map((show) => (
             <li key={show.id} className="flex items-center justify-between gap-4 py-3">
               <span className="min-w-0">
-                <span className="block font-medium">{show.title}</span>
+                <span className="block text-[14px]">{show.title}</span>
                 <span className="block truncate text-[13px] text-muted">
                   {[show.host && `with ${show.host}`, show.description]
                     .filter(Boolean)
@@ -123,10 +128,15 @@ function Shows({ data }: { data: AdminOverview }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() =>
-                  window.confirm(`Delete ${show.title}? Its regular slots go with it.`) &&
-                  remove.mutate(show.id)
-                }
+                onClick={async () => {
+                  const sure = await ask.confirm({
+                    title: `Delete ${show.title}?`,
+                    body: 'Its regular slots go with it.',
+                    action: 'Delete show',
+                    danger: true,
+                  });
+                  if (sure) remove.mutate(show.id);
+                }}
               >
                 Delete
               </Button>
@@ -134,7 +144,7 @@ function Shows({ data }: { data: AdminOverview }) {
           ))}
         </ul>
       )}
-      {remove.error && <InlineAlert>{remove.error.message}</InlineAlert>}
+      {remove.error && <ErrorNote>{remove.error.message}</ErrorNote>}
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <Input label="New show" value={title} onChange={(e) => setTitle(e.target.value)} required />
         <Input label="Host" value={host} onChange={(e) => setHost(e.target.value)} />
@@ -148,7 +158,7 @@ function Shows({ data }: { data: AdminOverview }) {
         </div>
         {create.error && (
           <div className="sm:col-span-2">
-            <InlineAlert>{create.error.message}</InlineAlert>
+            <ErrorNote>{create.error.message}</ErrorNote>
           </div>
         )}
         <div>
@@ -157,7 +167,7 @@ function Shows({ data }: { data: AdminOverview }) {
           </Button>
         </div>
       </form>
-    </Card>
+    </Panel>
   );
 }
 
@@ -200,6 +210,7 @@ function Episodes({ data }: { data: AdminOverview }) {
   const update = useUpdateEpisode();
   const refresh = useRefreshEpisode();
   const remove = useDeleteEpisode();
+  const ask = useAsk();
 
   const [method, setMethod] = useState<Method>(data.streamConfigured ? 'upload' : 'url');
   const [show, setShow] = useState('');
@@ -263,10 +274,10 @@ function Episodes({ data }: { data: AdminOverview }) {
   ];
 
   return (
-    <Card className="space-y-5 p-6">
+    <Panel className="space-y-5 p-4 sm:p-5">
       <div>
-        <h2 className="text-lg font-medium">Episodes</h2>
-        <p className="mt-1 text-sm text-muted">
+        <h2 className="text-[15px]">Episodes</h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
           Filler plays on a loop between programmes — station idents, trailers, reels.
         </p>
       </div>
@@ -284,9 +295,9 @@ function Episodes({ data }: { data: AdminOverview }) {
                 disabled={off}
                 onClick={() => setMethod(m.value)}
                 className={cn(
-                  'rounded-slab border p-3 text-left transition-colors disabled:opacity-40',
+                  'rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   method === m.value
-                    ? 'border-edge bg-surface-2'
+                    ? 'border-accent/70 bg-accent/[0.07]'
                     : 'border-line hover:bg-surface-2',
                 )}
               >
@@ -312,12 +323,15 @@ function Episodes({ data }: { data: AdminOverview }) {
           <Input label="Title" value={title} onChange={(e) => setTitle(e.target.value)} required />
           {method === 'upload' ? (
             <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-[13px] font-medium">Video file</label>
+              <label htmlFor="episode-file" className="mb-1.5 block text-[13px] font-medium">
+                Video file
+              </label>
               <input
+                id="episode-file"
                 type="file"
                 accept="video/*"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:font-mono file:text-[11px] file:uppercase file:tracking-[0.12em]"
+                className="block w-full text-sm file:mr-4 file:rounded-[10px] file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-[13px] file:text-body"
               />
             </div>
           ) : (
@@ -369,7 +383,7 @@ function Episodes({ data }: { data: AdminOverview }) {
             </p>
           </div>
         )}
-        {problem && <InlineAlert>{problem}</InlineAlert>}
+        {problem && <ErrorNote>{problem}</ErrorNote>}
         <Button type="submit" loading={create.isPending || progress !== null}>
           Add episode
         </Button>
@@ -383,17 +397,22 @@ function Episodes({ data }: { data: AdminOverview }) {
               episode={episode}
               showName={episode.filler ? 'Filler' : (showName(episode.show) ?? 'No show')}
               onRefresh={() => refresh.mutate(episode.id)}
-              onDelete={() =>
-                window.confirm(`Delete ${episode.title}? Its video is deleted too.`) &&
-                remove.mutate(episode.id)
-              }
+              onDelete={async () => {
+                const sure = await ask.confirm({
+                  title: `Delete ${episode.title}?`,
+                  body: 'Its video is deleted too.',
+                  action: 'Delete episode',
+                  danger: true,
+                });
+                if (sure) remove.mutate(episode.id);
+              }}
               onFiller={(on) => update.mutate({ id: episode.id, filler: on })}
             />
           ))}
         </ul>
       )}
-      {remove.error && <InlineAlert>{remove.error.message}</InlineAlert>}
-    </Card>
+      {remove.error && <ErrorNote>{remove.error.message}</ErrorNote>}
+    </Panel>
   );
 }
 
@@ -423,8 +442,8 @@ function EpisodeRow({
           />
         )}
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{episode.title}</p>
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="truncate text-[14px]">{episode.title}</p>
         <p className="text-[13px] text-muted">
           {showName}
           {episode.durationSec > 0 && ` · ${runtime(episode.durationSec)}`}
@@ -432,16 +451,9 @@ function EpisodeRow({
         </p>
         {episode.error && <p className="text-[12px] text-danger">{episode.error}</p>}
       </div>
-      <span
-        className={cn(
-          'rounded-full px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em]',
-          episode.status === 'ready' && 'bg-success/15 text-body',
-          pending && 'bg-surface-2 text-muted',
-          episode.status === 'error' && 'bg-danger/15 text-danger',
-        )}
-      >
+      <Tag tone={episode.status === 'ready' ? 'green' : pending ? 'neutral' : 'red'}>
         {STATUS[episode.status]}
-      </span>
+      </Tag>
       <label className="flex items-center gap-2 text-[12px] text-muted">
         <input
           type="checkbox"
@@ -467,6 +479,7 @@ function EpisodeRow({
 function Grid({ data }: { data: AdminOverview }) {
   const save = useSaveTemplate();
   const remove = useDeleteTemplate();
+  const ask = useAsk();
   const [show, setShow] = useState('');
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [time, setTime] = useState('20:00');
@@ -482,10 +495,10 @@ function Grid({ data }: { data: AdminOverview }) {
     weekdays.length === 7 ? 'Every day' : weekdays.map((d) => WEEKDAYS[d]).join(', ');
 
   return (
-    <Card className="space-y-5 p-6">
+    <Panel className="space-y-5 p-4 sm:p-5">
       <div>
-        <h2 className="text-lg font-medium">Weekly grid</h2>
-        <p className="mt-1 text-sm text-muted">
+        <h2 className="text-[15px]">Weekly grid</h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
           The regular programming. Airings are scheduled two weeks ahead, and each one picks the
           show’s least-aired ready episode a day before.
         </p>
@@ -497,7 +510,7 @@ function Grid({ data }: { data: AdminOverview }) {
             <li key={t.id} className="flex items-center justify-between gap-4 py-3">
               <span>
                 <span className="font-mono tabular-nums">{t.time}</span>{' '}
-                <span className="font-medium">{showName(t.show)}</span>
+                <span className="text-[14px]">{showName(t.show)}</span>
                 <span className="block text-[13px] text-muted">
                   {dayList(t.weekdays)} · {t.durationMin} min
                 </span>
@@ -505,10 +518,15 @@ function Grid({ data }: { data: AdminOverview }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() =>
-                  window.confirm('Remove this regular slot and its future airings?') &&
-                  remove.mutate(t.id)
-                }
+                onClick={async () => {
+                  const sure = await ask.confirm({
+                    title: `Remove ${showName(t.show)} at ${t.time}?`,
+                    body: 'This regular slot and its future airings come off the schedule.',
+                    action: 'Remove slot',
+                    danger: true,
+                  });
+                  if (sure) remove.mutate(t.id);
+                }}
               >
                 Remove
               </Button>
@@ -558,8 +576,10 @@ function Grid({ data }: { data: AdminOverview }) {
                   aria-pressed={on}
                   onClick={() => setDays(on ? days.filter((d) => d !== day) : [...days, day])}
                   className={cn(
-                    'rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.08em]',
-                    on ? 'bg-deep text-on-deep' : 'glass-secondary text-muted',
+                    'h-9 rounded-[10px] border px-3.5 text-[13px] transition-colors',
+                    on
+                      ? 'border-accent/70 bg-accent/10 text-body'
+                      : 'border-line text-muted hover:bg-surface-2',
                   )}
                 >
                   {label}
@@ -569,13 +589,13 @@ function Grid({ data }: { data: AdminOverview }) {
           </div>
         </fieldset>
         {(save.error || remove.error) && (
-          <InlineAlert>{(save.error ?? remove.error)?.message}</InlineAlert>
+          <ErrorNote>{(save.error ?? remove.error)?.message}</ErrorNote>
         )}
         <Button type="submit" loading={save.isPending} disabled={!days.length}>
           Add to the grid
         </Button>
       </form>
-    </Card>
+    </Panel>
   );
 }
 
@@ -589,6 +609,7 @@ function Schedule({ data }: { data: AdminOverview }) {
   const slots = useTvSlots(7);
   const book = useCreateSlot();
   const remove = useDeleteSlot();
+  const ask = useAsk();
   const [episode, setEpisode] = useState('');
   const [when, setWhen] = useState('');
 
@@ -612,23 +633,21 @@ function Schedule({ data }: { data: AdminOverview }) {
   }
 
   return (
-    <Card className="space-y-5 p-6">
+    <Panel className="space-y-5 p-4 sm:p-5">
       <div>
-        <h2 className="text-lg font-medium">Next seven days</h2>
-        <p className="mt-1 text-sm text-muted">
+        <h2 className="text-[15px]">Next seven days</h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
           Everything that will air. Book a one-off below; it can’t overlap anything already on.
         </p>
       </div>
 
       {slots.isLoading ? (
-        <SectionSkeleton />
+        <Loading rows={2} className="h-12" />
       ) : byDay.size ? (
         <div className="space-y-5">
           {[...byDay.entries()].map(([day, list]) => (
             <section key={day}>
-              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                {day}
-              </h3>
+              <h3 className="font-mono text-[12px] tracking-normal uppercase text-muted">{day}</h3>
               <ul className="mt-2 divide-y divide-line">
                 {list.map((slot) => (
                   <li key={slot.id} className="flex items-center justify-between gap-4 py-2.5">
@@ -636,7 +655,7 @@ function Schedule({ data }: { data: AdminOverview }) {
                       <span className="font-mono tabular-nums">
                         {lagosTime(slot.startsAt)}–{lagosTime(slot.endsAt)}
                       </span>{' '}
-                      <span className="font-medium">{showName(slot.show) ?? 'Deck TV'}</span>
+                      <span className="text-[14px]">{showName(slot.show) ?? 'Deck TV'}</span>
                       <span className="block truncate text-[13px] text-muted">
                         {episodeName(slot.episode) ?? 'Episode chosen a day ahead'}
                         {slot.fromGrid ? ' · grid' : ' · one-off'}
@@ -645,10 +664,15 @@ function Schedule({ data }: { data: AdminOverview }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() =>
-                        window.confirm('Take this airing off the schedule?') &&
-                        remove.mutate(slot.id)
-                      }
+                      onClick={async () => {
+                        const sure = await ask.confirm({
+                          title: 'Take this airing off the schedule?',
+                          body: `${showName(slot.show) ?? 'Deck TV'}, ${day} at ${lagosTime(slot.startsAt)}.`,
+                          action: 'Remove airing',
+                          danger: true,
+                        });
+                        if (sure) remove.mutate(slot.id);
+                      }}
                     >
                       Remove
                     </Button>
@@ -688,8 +712,8 @@ function Schedule({ data }: { data: AdminOverview }) {
         </Button>
       </form>
       {(book.error || remove.error) && (
-        <InlineAlert>{(book.error ?? remove.error)?.message}</InlineAlert>
+        <ErrorNote>{(book.error ?? remove.error)?.message}</ErrorNote>
       )}
-    </Card>
+    </Panel>
   );
 }

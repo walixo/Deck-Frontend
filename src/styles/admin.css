@@ -1,0 +1,134 @@
+/*
+ * The staff area's own look: a near-black panel on a grey surround, whatever
+ * theme the rest of the site is in.
+ *
+ * It re-points the site's tokens inside `.admin-ui` rather than introducing a
+ * second set, so shared pieces (fields, avatars, uploads) follow along without
+ * knowing where they are. The shell also carries `dark`, which is what switches
+ * on the `dark:` variants.
+ *
+ * Both layers of name are set. `--color-*` is what the utilities read, and it
+ * was already resolved up on `:root`; changing only `--surface` here would
+ * change nothing.
+ */
+.admin-ui {
+  --canvas: #171717;
+  --surface: #1b1b1b;
+  --surface-2: #252525;
+  --edge: #f4f4f4;
+  --line: #2b2b2b;
+  --body-ink: #f4f4f4;
+  --muted-ink: #a3a3a3;
+  --accent: #ff9233;
+  --pop: #ff7a1a;
+  --pop-hover: #ff9233;
+  --on-pop: #141414;
+  --deep: #303030;
+  --deep-hover: #3a3a3a;
+  --on-deep: #f4f4f4;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
+  --color-body: var(--body-ink);
+  --color-muted: var(--muted-ink);
+  --color-accent: var(--accent);
+  --color-pop: var(--pop);
+  --color-pop-hover: var(--pop-hover);
+  --color-on-pop: var(--on-pop);
+  --color-deep: var(--deep);
+  --color-deep-hover: var(--deep-hover);
+  --color-on-deep: var(--on-deep);
+
+  /* Lighter than the site's pair: these are read as text on near-black. */
+  --color-danger: #ff6b66;
+  --color-danger-soft: #ff8a80;
+  --color-success: #1fd97a;
+
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-edge-strong: rgb(255 255 255 / 0.26);
+  --glass-fill: rgb(255 255 255 / 0.03);
+  --glass-fill-hover: rgb(255 255 255 / 0.06);
+  --glass-sheen: none;
+  --glass-lift: none;
+
+  --admin-surround: #262626;
+
+  color: var(--body-ink);
+  color-scheme: dark;
+}
+
+/* What shows past the page when a phone overscrolls. */
+html:has(.admin-ui) {
+  background: #262626;
+}
+
+.admin-ui select option {
+  background: #1b1b1b;
+  color: #f4f4f4;
+}
+
+.admin-ui input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+/* The one bright bar on the chart, and the fills on the status bars. The light
+   comes from above, so a column of them reads as lit from the same side. */
+.admin-fill-orange {
+  background: radial-gradient(85% 75% at 50% 0%, #ff9a2e 0%, #ff9240 55%, #ff6a00 100%) #ff6a00;
+}
+
+.admin-fill-blue {
+  background: radial-gradient(70% 160% at 50% 0%, #4fd0ff 0%, #00b8ff 100%) #00b8ff;
+}
+
+.admin-fill-green {
+  background: radial-gradient(70% 160% at 50% 0%, #5ceaa2 0%, #12c96a 100%) #12c96a;
+}
+
+.admin-fill-grey {
+  background: radial-gradient(70% 160% at 50% 0%, #8f8f8f 0%, #6f6f6f 100%) #6f6f6f;
+}
+
+/* Dialogs sit in the top layer but still inherit from the shell. */
+.admin-ui dialog {
+  color: inherit;
+}
+
+.admin-ui dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+@keyframes admin-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes admin-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The site's fields are roomier than a review card wants: a note is a line or
+   two, and `rows` should decide its height. */
+.admin-ui textarea {
+  min-height: 4.5rem;
+}
+
+.admin-ui :is(input, select, textarea) {
+  border-radius: 10px;
+}
+
+.admin-ui input[type='checkbox'] {
+  border-radius: 4px;
+}
+
+/* The site draws this arrow per palette; here it is the grey of the labels. */
+.admin-ui .select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3a3a3'%3E%3Cpath d='M3 5.5h10L8 11.5z'/%3E%3C/svg%3E");
+}

@@ -1,9 +1,24 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { DailyChart } from '@/components/admin/BarChart';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  Note,
+  PageCount,
+  PageIntro,
+  Panel,
+  Rows,
+  Section,
+  StatStrip,
+  Table,
+  Tabs,
+  Tag,
+} from '@/components/admin/ui';
 import { Input, Select } from '@/components/ui/Field';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/States';
 import {
   useMatchAction,
   useMatchAiBlocks,
@@ -22,7 +37,6 @@ import {
   type MatchGiftCardCodes,
   type MatchPerson,
   type MatchQualitySide,
-  type MatchRates,
 } from '@/hooks/useMatchAdmin';
 import { relativeTime } from '@/lib/utils';
 
@@ -61,14 +75,11 @@ const section = (gender: 'male' | 'female' | null) =>
 
 export function AdminMatch() {
   return (
-    <div className="space-y-12">
-      <header>
-        <h1 className="display-tight text-3xl">Match</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-          Two voices, two minutes, at match.onedeck.africa. Whether it is working, who has been
-          reported, and who chose the wrong section.
-        </p>
-      </header>
+    <div className="space-y-10">
+      <PageIntro>
+        Two voices, two minutes, at match.onedeck.africa. Whether it is working, who has been
+        reported, and who chose the wrong section.
+      </PageIntro>
       <Numbers />
       <CallQuality />
       <Revenue />
@@ -83,174 +94,168 @@ export function AdminMatch() {
   );
 }
 
-function SectionTitle({ children }: { children: string }) {
+/** The range picker the measured sections share. */
+function Range({
+  label,
+  days,
+  choices,
+  onChange,
+}: {
+  label: string;
+  days: number;
+  choices: number[];
+  onChange: (days: number) => void;
+}) {
   return (
-    <h2 className="mb-3 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-      {children}
-    </h2>
+    <Tabs
+      label={label}
+      value={days}
+      options={choices.map((n) => ({ value: n, label: n === 1 ? '1 day' : `${n} days` }))}
+      onChange={onChange}
+    />
   );
 }
 
 function Numbers() {
   const [days, setDays] = useState(14);
-  const { data, isLoading } = useMatchStats(days);
-  if (isLoading || !data) return <Skeleton className="h-64 w-full" />;
-  const t: MatchRates = data.totals;
-  const busiest = Math.max(1, ...data.days.map((d) => d.calls));
+  const { data, isLoading, error, refetch } = useMatchStats(days);
+  const t = data?.totals;
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SectionTitle>{`The numbers · last ${days} days`}</SectionTitle>
-        <div className="flex gap-1">
-          {[7, 14, 30].map((n) => (
-            <Button
-              key={n}
-              size="sm"
-              variant={n === days ? 'primary' : 'secondary'}
-              onClick={() => setDays(n)}
-            >
-              {n}d
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      <p className="text-sm text-muted">
-        {data.now.hours.open ? 'Open now' : 'Closed now'} ·{' '}
-        <b className="text-body">{data.now.total}</b> online ({data.now.male} men, {data.now.female}{' '}
-        women)
-      </p>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi
-          label="Calls"
-          value={t.calls.toLocaleString()}
-          hint={`${percent(t.connectRate)} connected · ${percent(t.relayRate)} of those via relay`}
-        />
-        <Kpi
-          label="Average wait"
-          value={`${seconds(t.avgWaitSeconds.male)} / ${seconds(t.avgWaitSeconds.female)}`}
-          hint="Men / women, before a match"
-        />
-        <Kpi
-          label="Share rate"
-          value={percent(t.shareRate)}
-          hint="Of calls that ran their full time"
-        />
-        <Kpi
-          label="Report rate"
-          value={percent(t.reportRate)}
-          hint={`${t.reports} reports · per connected call`}
-        />
-        <Kpi label="Left early" value={percent(t.earlyLeaveRate)} hint="Of connected calls" />
-        <Kpi label="+1 minute" value={percent(t.extendRate)} hint="Both asked for more time" />
-      </div>
-
-      <Card className="overflow-x-auto p-0">
-        <div
-          className="flex h-28 items-end gap-1 border-b border-line px-4 pt-4"
-          aria-hidden="true"
-        >
-          {data.days.map((d) => (
-            <div key={d.day} className="flex-1" title={`${d.day}: ${d.calls} calls`}>
-              <div
-                className="rounded-t-sm bg-accent"
-                style={{ height: `${(d.calls / busiest) * 88}px` }}
-              />
-            </div>
-          ))}
-        </div>
-        <table className="w-full text-sm">
-          <thead className="text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-            <tr>
-              {[
-                'Day',
-                'Calls',
-                'Connected',
-                'Wait (m / w)',
-                'Shared',
-                'Reports',
-                'Peak online',
-              ].map((h) => (
-                <th key={h} className="px-4 py-2 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
+    <Section
+      title="The numbers"
+      count={`last ${days} days`}
+      action={<Range label="Days to count" days={days} choices={[7, 14, 30]} onChange={setDays} />}
+    >
+      {isLoading ? (
+        <Loading rows={2} className="h-48" />
+      ) : !data || !t ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : (
+        <div className="space-y-4">
+          <PageCount>{data.now.total} online</PageCount>
+          <p className="flex flex-wrap items-center gap-2.5 text-[13px] text-muted">
+            <Tag tone={data.now.hours.open ? 'green' : 'neutral'}>
+              {data.now.hours.open ? 'Open now' : 'Closed now'}
+            </Tag>
+            {data.now.total} online ({data.now.male} men, {data.now.female} women)
+          </p>
+          <StatStrip
+            stats={[
+              {
+                label: 'Calls',
+                value: t.calls.toLocaleString(),
+                note: `${percent(t.connectRate)} connected, ${percent(t.relayRate)} of those via relay`,
+              },
+              {
+                label: 'Average wait',
+                value: `${seconds(t.avgWaitSeconds.male)} / ${seconds(t.avgWaitSeconds.female)}`,
+                note: 'Men / women, before a match',
+              },
+              {
+                label: 'Share rate',
+                value: percent(t.shareRate),
+                note: 'Of calls that ran their full time',
+              },
+              {
+                label: 'Report rate',
+                value: percent(t.reportRate),
+                note: `${t.reports} reports, per connected call`,
+              },
+              { label: 'Left early', value: percent(t.earlyLeaveRate), note: 'Of connected calls' },
+              {
+                label: '+1 minute',
+                value: percent(t.extendRate),
+                note: 'Both asked for more time',
+              },
+            ]}
+          />
+          <Panel className="p-4 sm:p-5">
+            <h3 className="mb-3 text-[13px] tracking-normal text-muted">Calls a day</h3>
+            <DailyChart
+              label="Calls a day"
+              days={data.days.map((d) => d.day)}
+              values={data.days.map((d) => d.calls)}
+              format={(value) => `${value} ${value === 1 ? 'call' : 'calls'}`}
+            />
+          </Panel>
+          <Table
+            label="Match, day by day"
+            minWidth="40rem"
+            heads={[
+              'Day',
+              'Calls',
+              'Connected',
+              'Wait (m / w)',
+              'Shared',
+              'Reports',
+              'Peak online',
+            ]}
+          >
             {[...data.days].reverse().map((d) => (
-              <tr key={d.day} className="border-t border-line">
-                <td className="px-4 py-2 font-mono text-[12px]">{d.day}</td>
-                <td className="px-4 py-2 tabular-nums">{d.calls}</td>
-                <td className="px-4 py-2 tabular-nums">{percent(d.connectRate)}</td>
-                <td className="px-4 py-2 tabular-nums">
+              <tr key={d.day} className="font-mono tabular-nums">
+                <td>{d.day}</td>
+                <td>{d.calls}</td>
+                <td>{percent(d.connectRate)}</td>
+                <td>
                   {seconds(d.avgWaitSeconds.male)} / {seconds(d.avgWaitSeconds.female)}
                 </td>
-                <td className="px-4 py-2 tabular-nums">{percent(d.shareRate)}</td>
-                <td className="px-4 py-2 tabular-nums">{d.reports}</td>
-                <td className="px-4 py-2 tabular-nums">{d.peakOnline}</td>
+                <td>{percent(d.shareRate)}</td>
+                <td>{d.reports}</td>
+                <td>{d.peakOnline}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </Card>
-    </section>
-  );
-}
-
-function Kpi({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Card className="p-4">
-      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] tabular-nums">{value}</p>
-      <p className="mt-1 text-[12px] text-muted">{hint}</p>
-    </Card>
+          </Table>
+        </div>
+      )}
+    </Section>
   );
 }
 
 function History({ person }: { person: MatchPerson }) {
   return (
-    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+    <Meta>
       {section(person.gender)} · {person.history.calls} calls · {person.history.leftEarly} left
       early · {person.history.reports} reports all-time
       {person.x ? ` · @${person.x} on X` : ''}
       {person.instagram ? ` · @${person.instagram} on Instagram` : ''}
-    </p>
+    </Meta>
   );
 }
 
 function Reports() {
-  const { data, isLoading } = useMatchReports();
+  const { data, isLoading, error, refetch } = useMatchReports();
   const act = useMatchAction();
-  if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-48" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section className="space-y-8">
-      <div>
-        <SectionTitle>{`Reports · ${data.groups.length} ${data.groups.length === 1 ? 'person' : 'people'} waiting`}</SectionTitle>
-        {act.error && <p className="mb-3 text-sm text-danger">{act.error.message}</p>}
+    <>
+      <Section
+        title="Reports"
+        count={`${data.groups.length} ${data.groups.length === 1 ? 'person' : 'people'} waiting`}
+      >
+        {act.error && <ErrorNote>{act.error.message}</ErrorNote>}
         {data.groups.length ? (
           <ul className="space-y-4">
             {data.groups.map((group) => (
               <li key={group.userId}>
-                <Card className="space-y-4 p-5">
+                <Panel className="space-y-4 p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-display text-xl">{group.name}</p>
-                      <p className="text-[13px] text-muted">
+                      <h3 className="text-[17px]">{group.name}</h3>
+                      <p className="mt-0.5 break-all text-[13px] text-muted">
                         {group.email}
                         {group.username ? ` · @${group.username}` : ''}
                       </p>
                     </div>
-                    <span className="rounded-full bg-surface-2 px-2.5 py-1 font-mono text-[11px]">
+                    <Tag tone="orange">
                       {group.reporters} {group.reporters === 1 ? 'reporter' : 'reporters'}
-                    </span>
+                    </Tag>
                   </div>
                   <History person={group} />
                   <ul className="space-y-1.5 text-sm">
                     {group.reports.map((r) => (
                       <li key={`${r.callId}-${r.at}`}>
-                        <b>{REASONS[r.reason] ?? r.reason}</b>
+                        <b className="font-medium">{REASONS[r.reason] ?? r.reason}</b>
                         {r.note ? ` — “${r.note}”` : ''}{' '}
                         <span className="text-muted">· {relativeTime(r.at)}</span>
                         {/* Something said in a zone rather than on a call. */}
@@ -287,37 +292,36 @@ function Reports() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="ghost"
                       loading={act.isPending}
                       onClick={() => act.mutate({ kind: 'dismiss', userId: group.userId })}
                     >
                       Dismiss reports
                     </Button>
                   </div>
-                </Card>
+                </Panel>
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState title="No open reports" description="Nobody is waiting on a decision." />
+          <Empty title="No open reports" description="Nobody is waiting on a decision." />
         )}
-      </div>
+      </Section>
 
       {data.paused.length > 0 && (
-        <div>
-          <SectionTitle>{`Paused now · ${data.paused.length}`}</SectionTitle>
-          <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Section title="Paused now" count={data.paused.length}>
+          <Rows>
             {data.paused.map((person) => (
               <li
                 key={person.userId}
                 className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div>
-                  <p className="font-medium">
+                  <p className="text-[14px]">
                     {person.name} <span className="text-[13px] text-muted">{person.email}</span>
                   </p>
                   <History person={person} />
-                  <p className="text-[12px] text-muted">
+                  <p className="font-mono text-[12px] text-muted">
                     Paused until{' '}
                     {person.pausedUntil ? new Date(person.pausedUntil).toLocaleString() : '—'}
                   </p>
@@ -332,10 +336,10 @@ function Reports() {
                 </Button>
               </li>
             ))}
-          </ul>
-        </div>
+          </Rows>
+        </Section>
       )}
-    </section>
+    </>
   );
 }
 
@@ -344,23 +348,22 @@ function Reports() {
  * can't call one again until someone here is satisfied that they are an adult.
  */
 function AiBlocks() {
-  const { data, isLoading, isError } = useMatchAiBlocks();
+  const { data, isLoading, error, refetch } = useMatchAiBlocks();
   const act = useMatchAction();
   const [asking, setAsking] = useState<string | null>(null);
-  if (isError) return <EmptyState title="Couldn’t load AI call blocks" description="Try again." />;
-  if (isLoading || !data) return <Skeleton className="h-32 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-32" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section>
-      <SectionTitle>{`Blocked from AI calls · ${data.length}`}</SectionTitle>
+    <Section title="Blocked from AI calls" count={data.length}>
       {data.length ? (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Rows>
           {data.map((person) => (
             <li
               key={person.userId}
               className="flex flex-wrap items-center justify-between gap-3 p-4"
             >
               <div>
-                <p className="font-medium">
+                <p className="text-[14px]">
                   {person.name} <span className="text-[13px] text-muted">{person.email}</span>
                 </p>
                 <p className="text-[13px] text-muted">
@@ -401,32 +404,32 @@ function AiBlocks() {
                 </Button>
               )}
               {asking === person.userId && act.isError && (
-                <p role="alert" className="w-full text-[13px] text-danger">
-                  That didn’t work. Refresh and try again.
-                </p>
+                <div className="w-full">
+                  <ErrorNote>That didn’t work. Refresh and try again.</ErrorNote>
+                </div>
               )}
             </li>
           ))}
-        </ul>
+        </Rows>
       ) : (
-        <EmptyState
+        <Empty
           title="Nobody blocked"
           description="People who tell our AI they’re under 18 show up here."
         />
       )}
-    </section>
+    </Section>
   );
 }
 
 function SectionRequests() {
-  const { data, isLoading } = useMatchSectionRequests();
+  const { data, isLoading, error, refetch } = useMatchSectionRequests();
   const act = useMatchAction();
-  if (isLoading || !data) return <Skeleton className="h-32 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-32" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section>
-      <SectionTitle>{`Section requests · ${data.length}`}</SectionTitle>
+    <Section title="Section requests" count={data.length}>
       {data.length ? (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Rows>
           {data.map((ask) => {
             const to = ask.gender === 'male' ? 'female' : 'male';
             return (
@@ -435,7 +438,7 @@ function SectionRequests() {
                 className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div>
-                  <p className="font-medium">
+                  <p className="text-[14px]">
                     {ask.name} <span className="text-[13px] text-muted">{ask.email}</span>
                   </p>
                   <p className="text-[13px] text-muted">
@@ -464,15 +467,14 @@ function SectionRequests() {
               </li>
             );
           })}
-        </ul>
+        </Rows>
       ) : (
-        <EmptyState title="No requests" description="Nobody has asked to switch section." />
+        <Empty title="No requests" description="Nobody has asked to switch section." />
       )}
-    </section>
+    </Section>
   );
 }
 
-/** What Match earned: credit spent by kind, cash in, and credit still held. */
 /** One side of a call, in a line: device, route, and what went wrong. */
 function SideLine({ who, side }: { who: string; side: MatchQualitySide | null }) {
   if (!side) return <p className="text-[13px] text-muted">{who}: no report</p>;
@@ -493,67 +495,54 @@ function SideLine({ who, side }: { who: string; side: MatchQualitySide | null })
  */
 function CallQuality() {
   const [days, setDays] = useState(7);
-  const { data, isLoading } = useMatchQuality(days);
-  if (isLoading || !data) return <Skeleton className="h-40 w-full" />;
+  const { data, isLoading, error, refetch } = useMatchQuality(days);
+  if (isLoading) return <Loading rows={1} className="h-40" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SectionTitle>{`Call quality · last ${days} days`}</SectionTitle>
-        <div className="flex gap-1">
-          {[1, 7, 30].map((n) => (
-            <Button
-              key={n}
-              size="sm"
-              variant={n === days ? 'primary' : 'secondary'}
-              onClick={() => setDays(n)}
-            >
-              {n}d
-            </Button>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Kpi label="Reports" value={data.reports.toLocaleString()} hint="One per person per call" />
-        <Kpi
-          label="Rough audio"
-          value={percent(data.roughRate)}
-          hint="Over 5% of the audio lost or patched over"
-        />
-        <Kpi label="Never connected" value={percent(data.failRate)} hint="Of all reports" />
-      </div>
+    <Section
+      title="Call quality"
+      count={`last ${days} ${days === 1 ? 'day' : 'days'}`}
+      action={
+        <Range label="Days of call quality" days={days} choices={[1, 7, 30]} onChange={setDays} />
+      }
+    >
+      <StatStrip
+        stats={[
+          {
+            label: 'Reports',
+            value: data.reports.toLocaleString(),
+            note: 'One per person per call',
+          },
+          {
+            label: 'Rough audio',
+            value: percent(data.roughRate),
+            note: 'Over 5% of the audio lost or patched over',
+          },
+          { label: 'Never connected', value: percent(data.failRate), note: 'Of all reports' },
+        ]}
+      />
       {data.devices.length ? (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[34rem] text-sm">
-            <thead className="text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-              <tr>
-                {['Phone · browser', 'Reports', 'Rough', 'Never connected', 'Via relay'].map(
-                  (h) => (
-                    <th key={h} className="px-4 py-2 font-medium">
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {data.devices.map((row) => (
-                <tr key={row.device} className="border-t border-line">
-                  <td className="px-4 py-2">{row.device}</td>
-                  <td className="px-4 py-2 tabular-nums">{row.reports}</td>
-                  <td className="px-4 py-2 tabular-nums">
-                    {row.rough} · {percent(row.roughRate)}
-                  </td>
-                  <td className="px-4 py-2 tabular-nums">
-                    {row.failed} · {percent(row.failRate)}
-                  </td>
-                  <td className="px-4 py-2 tabular-nums">{row.relayed}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <Table
+          label="Calls by phone and browser"
+          minWidth="34rem"
+          heads={['Phone · browser', 'Reports', 'Rough', 'Never connected', 'Via relay']}
+        >
+          {data.devices.map((row) => (
+            <tr key={row.device}>
+              <td>{row.device}</td>
+              <td className="font-mono tabular-nums">{row.reports}</td>
+              <td className="font-mono tabular-nums">
+                {row.rough} · {percent(row.roughRate)}
+              </td>
+              <td className="font-mono tabular-nums">
+                {row.failed} · {percent(row.failRate)}
+              </td>
+              <td className="font-mono tabular-nums">{row.relayed}</td>
+            </tr>
+          ))}
+        </Table>
       ) : (
-        <EmptyState
+        <Empty
           title="No reports yet"
           description="Each browser reports how its call sounded when the call ends."
         />
@@ -563,10 +552,10 @@ function CallQuality() {
           <p className="mb-2 text-[13px] text-muted">
             Recent calls that sounded rough or never connected
           </p>
-          <ul className="divide-y divide-line rounded-2xl border border-line">
+          <Rows>
             {data.calls.map((call) => (
               <li key={call.callId} className="space-y-0.5 p-4">
-                <p className="font-mono text-[11px] text-muted">
+                <p className="font-mono text-[12px] text-muted">
                   {relativeTime(call.matchedAt)} ·{' '}
                   {call.endReason === 'no-connection'
                     ? 'couldn’t connect'
@@ -576,105 +565,85 @@ function CallQuality() {
                 <SideLine who="Woman" side={call.woman} />
               </li>
             ))}
-          </ul>
+          </Rows>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
+/** What Match earned: credit spent by kind, cash in, and credit still held. */
 function Revenue() {
   const [days, setDays] = useState(30);
-  const { data, isLoading } = useMatchRevenue(days);
-  if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
+  const { data, isLoading, error, refetch } = useMatchRevenue(days);
+  if (isLoading) return <Loading rows={1} className="h-48" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SectionTitle>{`Money · last ${days} days`}</SectionTitle>
-        <div className="flex gap-1">
-          {[7, 30, 90].map((n) => (
-            <Button
-              key={n}
-              size="sm"
-              variant={n === days ? 'primary' : 'secondary'}
-              onClick={() => setDays(n)}
-            >
-              {n}d
-            </Button>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi label="Earned" value={naira(data.spentMinor)} hint="Credit spent, after refunds" />
-        <Kpi
-          label="Top-ups"
-          value={naira(data.topupsMinor)}
-          hint={`${data.topups} paid · cash in`}
-        />
-        <Kpi
-          label="Gift cards"
-          value={naira(data.giftCardsMinor)}
-          hint={`${data.giftCards} sold · cash in`}
-        />
-        <Kpi
-          label="Credit held"
-          value={naira(data.outstandingMinor)}
-          hint="Bought, not yet spent"
-        />
-        <Kpi
-          label="Members"
-          value={`${data.plusMembers} · ${data.verifiedPeople}`}
-          hint="Match+ now · verified people"
-        />
-      </div>
-      <Card className="p-0">
-        <table className="w-full text-sm">
-          <thead className="text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-            <tr>
-              {['What', 'Sold', 'Earned'].map((h) => (
-                <th key={h} className="px-4 py-2 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(KINDS).map(([kind, label]) => (
-              <tr key={kind} className="border-t border-line">
-                <td className="px-4 py-2">{label}</td>
-                <td className="px-4 py-2 tabular-nums">
-                  {data.byKind[kind as keyof typeof data.byKind]?.count ?? 0}
-                </td>
-                <td className="px-4 py-2 tabular-nums">
-                  {naira(data.byKind[kind as keyof typeof data.byKind]?.minor ?? 0)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-    </section>
+    <Section
+      title="Money"
+      count={`last ${days} ${days === 1 ? 'day' : 'days'}`}
+      action={<Range label="Days of money" days={days} choices={[7, 30, 90]} onChange={setDays} />}
+    >
+      <StatStrip
+        stats={[
+          { label: 'Earned', value: naira(data.spentMinor), note: 'Credit spent, after refunds' },
+          {
+            label: 'Top-ups',
+            value: naira(data.topupsMinor),
+            note: `${data.topups} paid · cash in`,
+          },
+          {
+            label: 'Gift cards',
+            value: naira(data.giftCardsMinor),
+            note: `${data.giftCards} sold · cash in`,
+          },
+          {
+            label: 'Credit held',
+            value: naira(data.outstandingMinor),
+            note: 'Bought, not yet spent',
+          },
+          {
+            label: 'Members',
+            value: `${data.plusMembers} · ${data.verifiedPeople}`,
+            note: 'Match+ now · verified people',
+          },
+        ]}
+      />
+      <Table label="Earned by kind" minWidth="20rem" heads={['What', 'Sold', 'Earned']}>
+        {Object.entries(KINDS).map(([kind, label]) => (
+          <tr key={kind}>
+            <td>{label}</td>
+            <td className="font-mono tabular-nums">
+              {data.byKind[kind as keyof typeof data.byKind]?.count ?? 0}
+            </td>
+            <td className="font-mono tabular-nums">
+              {naira(data.byKind[kind as keyof typeof data.byKind]?.minor ?? 0)}
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </Section>
   );
 }
 
 /** Selfies for the Verified badge: approve, decline, or decline as under 18. */
 function Verifications() {
-  const { data, isLoading } = useMatchVerifications();
+  const { data, isLoading, error, refetch } = useMatchVerifications();
   const act = useMatchMoneyAction();
-  if (isLoading || !data) return <Skeleton className="h-32 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-32" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   return (
-    <section>
-      <SectionTitle>{`Verified badge checks · ${data.length}`}</SectionTitle>
-      <p className="mb-3 text-[13px] text-muted">
-        Approve if the face is clear, the person makes the pose asked for, and they look 18 or over.
-        The photo is deleted as soon as you decide; a decline refunds their credit.
-      </p>
-      {act.error && <p className="mb-3 text-sm text-danger">{act.error.message}</p>}
+    <Section
+      title="Verified badge checks"
+      count={data.length}
+      description="Approve if the face is clear, the person makes the pose asked for, and they look 18 or over. The photo is deleted as soon as you decide; a decline refunds their credit."
+    >
+      {act.error && <ErrorNote>{act.error.message}</ErrorNote>}
       {data.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((check) => (
             <li key={check.id}>
-              <Card className="space-y-3 p-4">
+              <Panel className="space-y-3 p-3">
                 {check.photo && (
                   <img
                     src={check.photo}
@@ -683,7 +652,7 @@ function Verifications() {
                   />
                 )}
                 <div>
-                  <p className="font-medium">{check.name}</p>
+                  <p className="text-[14px]">{check.name}</p>
                   <p className="text-[13px] text-muted">{check.email}</p>
                   <p className="mt-1 text-[13px]">
                     Asked for <b>{check.prompt}</b>
@@ -708,21 +677,21 @@ function Verifications() {
                   </Button>
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="danger"
                     loading={act.isPending}
                     onClick={() => act.mutate({ kind: 'decline', id: check.id, underage: true })}
                   >
                     Under 18 — remove
                   </Button>
                 </div>
-              </Card>
+              </Panel>
             </li>
           ))}
         </ul>
       ) : (
-        <EmptyState title="No checks waiting" description="New selfies appear here." />
+        <Empty title="No checks waiting" description="New selfies appear here." />
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -752,10 +721,11 @@ function downloadCodes({ batch, codes }: MatchGiftCardCodes) {
 
 /** Gift cards: what sold, what is unclaimed, free batches for sponsors, and cancelling one. */
 function GiftCards() {
-  const { data, isLoading } = useMatchGiftCards();
+  const { data, isLoading, error, refetch } = useMatchGiftCards();
   const act = useMatchGiftCardAction();
   const [form, setForm] = useState({ product: 'credit-1000', count: '50', batch: '' });
-  if (isLoading || !data) return <Skeleton className="h-40 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-40" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   const issue = (event: FormEvent) => {
     event.preventDefault();
     act.mutate(
@@ -769,20 +739,25 @@ function GiftCards() {
     );
   };
   return (
-    <section className="space-y-4">
-      <SectionTitle>Gift cards</SectionTitle>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Sold" value={naira(data.soldMinor)} hint={`${data.sold} cards, all time`} />
-        <Kpi label="Claimed" value={String(data.redeemed)} hint="Bought or issued, then used" />
-        <Kpi
-          label="Unclaimed credit"
-          value={naira(data.unclaimedCreditMinor)}
-          hint={`${data.unclaimedCredit} live credit cards`}
-        />
-        <Kpi label="Unclaimed Match+" value={String(data.unclaimedPlus)} hint="Live 30-day cards" />
-      </div>
-      <Card className="p-5">
-        <p className="mb-4 text-[13px] text-muted">
+    <Section title="Gift cards">
+      <StatStrip
+        stats={[
+          { label: 'Sold', value: naira(data.soldMinor), note: `${data.sold} cards, all time` },
+          { label: 'Claimed', value: String(data.redeemed), note: 'Bought or issued, then used' },
+          {
+            label: 'Unclaimed credit',
+            value: naira(data.unclaimedCreditMinor),
+            note: `${data.unclaimedCredit} live credit cards`,
+          },
+          {
+            label: 'Unclaimed Match+',
+            value: String(data.unclaimedPlus),
+            note: 'Live 30-day cards',
+          },
+        ]}
+      />
+      <Panel className="space-y-4 p-4 sm:p-5">
+        <p className="max-w-2xl text-[13px] leading-relaxed text-muted">
           Free cards for a sponsor or a giveaway. They are live at once for 12 months, and the codes
           download as a spreadsheet — anyone holding a code can claim it, so share them carefully.
         </p>
@@ -816,14 +791,14 @@ function GiftCards() {
             </Button>
           </div>
         </form>
-        {act.error && <p className="mt-3 text-sm text-danger">{act.error.message}</p>}
-      </Card>
+        {act.error && <ErrorNote>{act.error.message}</ErrorNote>}
+      </Panel>
       {data.batches.length > 0 && (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Rows>
           {data.batches.map((batch) => (
             <li key={batch.batch} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
-                <p className="font-medium">{batch.batch}</p>
+                <p className="text-[14px]">{batch.batch}</p>
                 <p className="text-[13px] text-muted">
                   {batch.count} × {batch.label} · {batch.redeemed} claimed ·{' '}
                   {relativeTime(batch.createdAt)}
@@ -843,66 +818,53 @@ function GiftCards() {
               </Button>
             </li>
           ))}
-        </ul>
+        </Rows>
       )}
       {data.cards.length ? (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead className="text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-              <tr>
-                {['Card', 'From', 'Status', ''].map((h) => (
-                  <th key={h} className="px-4 py-2 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.cards.map((card) => (
-                <tr key={card.reference} className="border-t border-line">
-                  <td className="px-4 py-2">
-                    {card.label}
-                    <span className="block font-mono text-[11px] text-muted">{card.reference}</span>
-                  </td>
-                  <td className="px-4 py-2 text-[13px]">
-                    {card.buyer}
-                    <span className="block text-muted">
-                      {card.mode === 'issued'
-                        ? 'Issued free'
-                        : card.mode === 'test'
-                          ? 'Test'
-                          : naira(card.priceMinor)}{' '}
-                      · {relativeTime(card.createdAt)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-[13px]">
-                    {card.status === 'redeemed'
-                      ? `Claimed by ${card.redeemedBy ?? 'someone'}${card.redeemedAt ? ` · ${relativeTime(card.redeemedAt)}` : ''}`
-                      : card.status === 'void'
-                        ? 'Cancelled'
-                        : 'Unclaimed'}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {card.status === 'active' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={act.isPending}
-                        onClick={() => act.mutate({ kind: 'void', reference: card.reference })}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <Table label="Gift cards" minWidth="40rem" heads={['Card', 'From', 'Status', '']}>
+          {data.cards.map((card) => (
+            <tr key={card.reference}>
+              <td>
+                {card.label}
+                <span className="block font-mono text-[12px] text-muted">{card.reference}</span>
+              </td>
+              <td>
+                {card.buyer}
+                <span className="block text-muted">
+                  {card.mode === 'issued'
+                    ? 'Issued free'
+                    : card.mode === 'test'
+                      ? 'Test'
+                      : naira(card.priceMinor)}{' '}
+                  · {relativeTime(card.createdAt)}
+                </span>
+              </td>
+              <td>
+                {card.status === 'redeemed'
+                  ? `Claimed by ${card.redeemedBy ?? 'someone'}${card.redeemedAt ? ` · ${relativeTime(card.redeemedAt)}` : ''}`
+                  : card.status === 'void'
+                    ? 'Cancelled'
+                    : 'Unclaimed'}
+              </td>
+              <td className="text-right">
+                {card.status === 'active' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={act.isPending}
+                    onClick={() => act.mutate({ kind: 'void', reference: card.reference })}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
       ) : (
-        <EmptyState title="No gift cards yet" description="Bought and issued cards appear here." />
+        <Empty title="No gift cards yet" description="Bought and issued cards appear here." />
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -912,45 +874,45 @@ function GiftCards() {
  * paid order Reloadly hasn't filled yet.
  */
 function BrandCards() {
-  const { data, isLoading } = useMatchBrandCards();
+  const { data, isLoading, error, refetch } = useMatchBrandCards();
   const act = useMatchBrandAction();
   const [filter, setFilter] = useState('');
-  if (isLoading || !data) return <Skeleton className="h-40 w-full" />;
+  if (isLoading) return <Loading rows={1} className="h-40" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
   const shown = data.products.filter(
     (product) => product.enabled || product.brand.toLowerCase().includes(filter.toLowerCase()),
   );
   const stuck = data.orders.filter((order) => order.status === 'stuck' || order.status === 'paid');
   return (
-    <section className="space-y-4">
-      <SectionTitle>Brand gift cards</SectionTitle>
+    <Section title="Brand gift cards">
       {!data.configured ? (
-        <p className="text-[13px] text-muted">
+        <Note>
           Add RELOADLY_CLIENT_ID and RELOADLY_CLIENT_SECRET on Render to sell other brands’ cards.
           Until then nothing is offered.
-        </p>
+        </Note>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Kpi
-              label="Reloadly wallet"
-              value={
-                data.wallet
+          <StatStrip
+            stats={[
+              {
+                label: 'Reloadly wallet',
+                value: data.wallet
                   ? `${data.wallet.balance.toLocaleString()} ${data.wallet.currencyCode}`
-                  : '—'
-              }
-              hint={data.environment === 'live' ? 'Live' : 'Sandbox — test money'}
-            />
-            <Kpi
-              label="On sale"
-              value={String(data.products.filter((p) => p.enabled).length)}
-              hint={`${data.products.length} synced`}
-            />
-            <Kpi
-              label="Waiting on Reloadly"
-              value={String(stuck.length)}
-              hint="Paid, no code yet"
-            />
-          </div>
+                  : '—',
+                note: data.environment === 'live' ? 'Live' : 'Sandbox — test money',
+              },
+              {
+                label: 'On sale',
+                value: String(data.products.filter((p) => p.enabled).length),
+                note: `${data.products.length} synced`,
+              },
+              {
+                label: 'Waiting on Reloadly',
+                value: String(stuck.length),
+                note: 'Paid, no code yet',
+              },
+            ]}
+          />
           <div className="flex flex-wrap items-end gap-3">
             <Button loading={act.isPending} onClick={() => act.mutate({ kind: 'sync' })}>
               Sync catalogue
@@ -962,92 +924,83 @@ function BrandCards() {
               onChange={(event) => setFilter(event.target.value)}
             />
           </div>
-          {act.error && <p className="text-sm text-danger">{act.error.message}</p>}
+          {act.error && <ErrorNote>{act.error.message}</ErrorNote>}
           {shown.length > 0 && (
-            <Card className="overflow-x-auto p-0">
-              <table className="w-full min-w-[40rem] text-sm">
-                <thead className="text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-                  <tr>
-                    {['Brand', 'Prices', 'Reloadly discount', 'Markup %', 'On sale'].map((h) => (
-                      <th key={h} className="px-4 py-2 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.slice(0, 60).map((product) => (
-                    <tr key={product.productId} className="border-t border-line">
-                      <td className="px-4 py-2">
-                        {product.brand}
-                        <span className="block text-[12px] text-muted">{product.name}</span>
-                      </td>
-                      <td className="px-4 py-2 text-[12px]">
-                        {product.sellable
-                          ? product.amounts
-                              .filter((a) => a.priceMinor !== null)
-                              .slice(0, 3)
-                              .map(
-                                (a) =>
-                                  `${a.face.toLocaleString()} ${product.currency} → ${naira(a.priceMinor!)}`,
-                              )
-                              .join(' · ')
-                          : 'Not priced in naira — can’t be sold'}
-                      </td>
-                      <td className="px-4 py-2 tabular-nums">{product.discountPct}%</td>
-                      <td className="px-4 py-2">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          defaultValue={product.markupPct}
-                          aria-label={`Markup for ${product.brand}`}
-                          className="w-20 rounded-md border border-line bg-surface px-2 py-1 tabular-nums"
-                          onBlur={(event) => {
-                            const markupPct = Number(event.target.value);
-                            if (markupPct !== product.markupPct) {
-                              act.mutate({
-                                kind: 'product',
-                                productId: product.productId,
-                                markupPct,
-                              });
-                            }
-                          }}
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Button
-                          size="sm"
-                          variant={product.enabled ? 'primary' : 'secondary'}
-                          disabled={!product.sellable}
-                          onClick={() =>
-                            act.mutate({
-                              kind: 'product',
-                              productId: product.productId,
-                              enabled: !product.enabled,
-                            })
-                          }
-                        >
-                          {product.enabled ? 'On sale' : 'Off'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
+            <Table
+              label="Brand gift cards"
+              minWidth="40rem"
+              heads={['Brand', 'Prices', 'Reloadly discount', 'Markup %', 'On sale']}
+            >
+              {shown.slice(0, 60).map((product) => (
+                <tr key={product.productId}>
+                  <td>
+                    {product.brand}
+                    <span className="block text-[12px] text-muted">{product.name}</span>
+                  </td>
+                  <td className="text-[12px]">
+                    {product.sellable
+                      ? product.amounts
+                          .filter((a) => a.priceMinor !== null)
+                          .slice(0, 3)
+                          .map(
+                            (a) =>
+                              `${a.face.toLocaleString()} ${product.currency} → ${naira(a.priceMinor!)}`,
+                          )
+                          .join(' · ')
+                      : 'Not priced in naira — can’t be sold'}
+                  </td>
+                  <td className="font-mono tabular-nums">{product.discountPct}%</td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      defaultValue={product.markupPct}
+                      aria-label={`Markup for ${product.brand}`}
+                      className="h-9 w-20 border border-line bg-surface-2 px-2 font-mono tabular-nums"
+                      onBlur={(event) => {
+                        const markupPct = Number(event.target.value);
+                        if (markupPct !== product.markupPct) {
+                          act.mutate({
+                            kind: 'product',
+                            productId: product.productId,
+                            markupPct,
+                          });
+                        }
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <Button
+                      size="sm"
+                      variant={product.enabled ? 'primary' : 'secondary'}
+                      disabled={!product.sellable}
+                      onClick={() =>
+                        act.mutate({
+                          kind: 'product',
+                          productId: product.productId,
+                          enabled: !product.enabled,
+                        })
+                      }
+                    >
+                      {product.enabled ? 'On sale' : 'Off'}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
           )}
         </>
       )}
       {data.orders.length > 0 && (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Rows>
           {data.orders.map((order) => (
             <li
               key={order.reference}
               className="flex flex-wrap items-center justify-between gap-3 p-4"
             >
               <div>
-                <p className="font-medium">
+                <p className="text-[14px]">
                   {order.faceValue.toLocaleString()} {order.faceCurrency} {order.brand} ·{' '}
                   {naira(order.priceMinor)}
                   {order.mode === 'test' && <span className="text-muted"> · test</span>}
@@ -1081,9 +1034,9 @@ function BrandCards() {
               )}
             </li>
           ))}
-        </ul>
+        </Rows>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -1099,7 +1052,7 @@ const EMPTY_NIGHT = {
 
 /** Evenings with a sponsor's line on the countdown, or a theme people pay to join. */
 function Nights() {
-  const { data, isLoading } = useMatchNights();
+  const { data, isLoading, error, refetch } = useMatchNights();
   const act = useMatchMoneyAction();
   const [form, setForm] = useState(EMPTY_NIGHT);
   const set = (key: keyof typeof EMPTY_NIGHT) => (event: { target: { value: string } }) =>
@@ -1133,9 +1086,8 @@ function Nights() {
   };
 
   return (
-    <section className="space-y-4">
-      <SectionTitle>Sponsored and themed nights</SectionTitle>
-      <Card className="p-5">
+    <Section title="Sponsored and themed nights">
+      <Panel className="space-y-4 p-4 sm:p-5">
         <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
           <Input label="Date (Lagos)" type="date" required value={form.day} onChange={set('day')} />
           <div className="hidden md:block" />
@@ -1188,12 +1140,14 @@ function Nights() {
             </Button>
           </div>
         </form>
-        {act.error && <p className="mt-3 text-sm text-danger">{act.error.message}</p>}
-      </Card>
-      {isLoading || !data ? (
-        <Skeleton className="h-24 w-full" />
+        {act.error && <ErrorNote>{act.error.message}</ErrorNote>}
+      </Panel>
+      {isLoading ? (
+        <Loading rows={1} className="h-24" />
+      ) : !data ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
       ) : data.length ? (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <Rows>
           {data.map((night) => (
             <li key={night.day} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
@@ -1210,7 +1164,7 @@ function Nights() {
                   {night.sponsor ? ` · presented by ${night.sponsor.name}` : ''}
                 </p>
                 {night.theme && night.theme.entryMinor > 0 && (
-                  <p className="text-[12px] text-muted">
+                  <p className="font-mono text-[12px] text-muted">
                     {night.entries} joined · {naira(night.entriesMinor)}
                   </p>
                 )}
@@ -1244,10 +1198,10 @@ function Nights() {
               </div>
             </li>
           ))}
-        </ul>
+        </Rows>
       ) : (
-        <EmptyState title="No nights set" description="Every night runs as normal." />
+        <Empty title="No nights set" description="Every night runs as normal." />
       )}
-    </section>
+    </Section>
   );
 }

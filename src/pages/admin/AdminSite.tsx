@@ -1,4 +1,4 @@
-import { Card } from '@/components/ui/Card';
+import { ErrorNote, PageIntro, Panel } from '@/components/admin/ui';
 import { useSaveSite, useSite, type SiteSettings } from '@/hooks/useSite';
 import { cn } from '@/lib/utils';
 
@@ -12,19 +12,16 @@ export function AdminSite() {
   const save = useSaveSite();
   const set = (change: Partial<SiteSettings>) => save.mutate(change);
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="display-tight text-3xl">Site</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-          What onedeck.africa shows. Changes reach everyone within a minute, with no deploy, and are
-          recorded in the trail.
-        </p>
-      </header>
+    <div className="space-y-6">
+      <PageIntro>
+        What onedeck.africa shows. Changes reach everyone within a minute, with no deploy, and are
+        recorded in the trail.
+      </PageIntro>
 
-      <Card className="space-y-4 p-6">
+      <Panel className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-xl">
-            <h2 className="text-lg font-medium">Launches</h2>
+            <h2 className="text-[15px]">Launches</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">
               The launch product: the daily board, Discover and Picks, launch pages, submitting and
               editing launches, founder pages, Acquisitions, Future Gen, and the ads that run on
@@ -40,11 +37,11 @@ export function AdminSite() {
             onChange={(launches) => set({ launches })}
           />
         </div>
-      </Card>
+      </Panel>
 
-      <Card className="space-y-4 p-6">
+      <Panel className="space-y-4 p-4 sm:p-5">
         <div>
-          <h2 className="text-lg font-medium">Landing page</h2>
+          <h2 className="text-[15px]">Landing page</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">
             What onedeck.africa opens on.
           </p>
@@ -71,13 +68,11 @@ export function AdminSite() {
                 disabled={save.isPending}
                 onClick={() => set({ landing: value })}
                 className={cn(
-                  'rounded-slab border p-4 text-left transition-colors',
-                  chosen
-                    ? 'border-edge bg-surface-2 shadow-hard'
-                    : 'border-line hover:bg-surface-2',
+                  'rounded-xl border p-4 text-left transition-colors',
+                  chosen ? 'border-accent/70 bg-accent/[0.07]' : 'border-line hover:bg-surface-2',
                 )}
               >
-                <span className="block font-medium">{title}</span>
+                <span className="block text-[14px]">{title}</span>
                 <span className="mt-1 block text-[13px] text-muted">{body}</span>
                 {chosen && blocked && (
                   <span className="mt-2 block text-[12px] text-danger">
@@ -88,8 +83,8 @@ export function AdminSite() {
             );
           })}
         </div>
-      </Card>
-      {save.error && <p className="text-sm text-danger">{save.error.message}</p>}
+      </Panel>
+      {save.error && <ErrorNote>{save.error.message}</ErrorNote>}
     </div>
   );
 }
@@ -117,17 +112,17 @@ function Switch({
       onClick={() => onChange(!on)}
       className="flex items-center gap-3 disabled:opacity-60"
     >
-      <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">{label}</span>
+      <span className="font-mono text-[12px] uppercase text-muted">{label}</span>
       <span
         className={cn(
-          'relative h-7 w-12 rounded-full border border-edge transition-colors',
-          on ? 'bg-accent' : 'bg-surface-2',
+          'relative h-7 w-12 rounded-full border transition-colors',
+          on ? 'border-transparent bg-pop' : 'border-[#6b6b6b] bg-surface-2',
         )}
       >
         <span
           className={cn(
-            'absolute top-0.5 size-5 rounded-full border border-edge bg-canvas transition-[left]',
-            on ? 'left-[22px]' : 'left-0.5',
+            'absolute top-[3px] size-5 rounded-full bg-white transition-[left]',
+            on ? 'left-[23px]' : 'left-[3px]',
           )}
         />
       </span>

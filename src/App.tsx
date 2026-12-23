@@ -237,6 +237,36 @@ export function App() {
         </Route>
       </Route>
 
+      {/* Staff area. The shell is the gate, so every route nested under it
+          is protected by existing here — nothing to remember per page. It brings
+          its own frame, so it sits outside the site's layout. */}
+      <Route
+        path="/admin"
+        element={
+          <Suspense fallback={null}>
+            <AdminShell />
+          </Suspense>
+        }
+      >
+        <Route index element={<AdminOverview />} />
+        <Route path="listings" element={<AdminListings />} />
+        <Route path="categories" element={<AdminCategories />} />
+        <Route path="fundraises" element={<AdminFundraises />} />
+        <Route path="orders" element={<AdminOrders />} />
+        <Route path="disbursements" element={<Disbursements />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="acquisitions" element={<AdminAcquisitions />} />
+        <Route path="custom" element={<AdminCustom />} />
+        <Route path="games" element={<AdminGames />} />
+        <Route path="challenges" element={<AdminChallenges />} />
+        <Route path="match" element={<AdminMatch />} />
+        <Route path="site" element={<AdminSite />} />
+        <Route path="tv" element={<AdminTv />} />
+        <Route path="ads" element={<AdminAds />} />
+        <Route path="imports" element={<AdminImports />} />
+        <Route path="audit" element={<AdminAudit />} />
+      </Route>
+
       <Route element={<Layout />}>
         <Route path="/" element={<Landing />} />
         {/* The launch product, behind the Launches switch (Admin → Site). */}
@@ -317,28 +347,6 @@ export function App() {
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/callback" element={<PaymentCallback />} />
           <Route path="/orders/:reference" element={<OrderDetail />} />
-        </Route>
-
-        {/* Staff area. The shell is the gate, so every route nested under it
-            is protected by existing here — nothing to remember per page. */}
-        <Route path="/admin" element={<AdminShell />}>
-          <Route index element={<AdminOverview />} />
-          <Route path="listings" element={<AdminListings />} />
-          <Route path="categories" element={<AdminCategories />} />
-          <Route path="fundraises" element={<AdminFundraises />} />
-          <Route path="orders" element={<AdminOrders />} />
-          <Route path="disbursements" element={<Disbursements />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="acquisitions" element={<AdminAcquisitions />} />
-          <Route path="custom" element={<AdminCustom />} />
-          <Route path="games" element={<AdminGames />} />
-          <Route path="challenges" element={<AdminChallenges />} />
-          <Route path="match" element={<AdminMatch />} />
-          <Route path="site" element={<AdminSite />} />
-          <Route path="tv" element={<AdminTv />} />
-          <Route path="ads" element={<AdminAds />} />
-          <Route path="imports" element={<AdminImports />} />
-          <Route path="audit" element={<AdminAudit />} />
         </Route>
 
         {/*

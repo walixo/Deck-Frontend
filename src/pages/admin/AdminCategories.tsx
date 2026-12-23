@@ -1,10 +1,20 @@
 import { useState } from 'react';
 import { CategoryIcon, ICON_SET, type IconKey } from '@/components/illustrations/CategoryIcon';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { useAsk } from '@/components/admin/context';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  PageCount,
+  PageIntro,
+  Panel,
+  Rows,
+  Section,
+  Tag,
+} from '@/components/admin/ui';
 import { Input, Textarea } from '@/components/ui/Field';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { InlineAlert } from '@/components/ui/States';
 import {
   useCategories,
   useCreateCategory,
@@ -34,40 +44,34 @@ const ICON_KEYS = Object.keys(ICON_SET) as IconKey[];
  *    closed to new launches, still readable on the old ones — but not removed.
  */
 export function AdminCategories() {
-  const { data: categories, isLoading } = useCategories();
+  const { data: categories, isLoading, error, refetch } = useCategories();
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="display-tight text-3xl">Categories</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-          What kinds of thing can launch on Deck. Adding one makes it available in the submit form
-          immediately — no deploy. Retiring one closes it to new launches without touching the
-          launches already filed there.
-        </p>
-      </header>
+      {categories && <PageCount>{categories.length} categories</PageCount>}
+      <PageIntro>
+        What kinds of thing can launch on Deck. Adding one makes it available in the submit form
+        immediately — no deploy. Retiring one closes it to new launches without touching the
+        launches already filed there.
+      </PageIntro>
 
       <CategoryForm />
 
-      <section>
-        <h2 className="mb-3 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-          {categories ? `${categories.length} categories` : 'Categories'}
-        </h2>
-
+      <Section title="All categories" count={categories?.length}>
         {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((n) => (
-              <Skeleton key={n} className="h-16 w-full" />
-            ))}
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {categories?.map((category) => (
+          <Loading rows={4} className="h-16" />
+        ) : !categories ? (
+          <LoadError error={error} onRetry={() => void refetch()} />
+        ) : categories.length ? (
+          <Rows>
+            {categories.map((category) => (
               <CategoryRow key={category.id} category={category} />
             ))}
-          </ul>
+          </Rows>
+        ) : (
+          <Empty title="No categories yet" description="Add the first one above." />
         )}
-      </section>
+      </Section>
     </div>
   );
 }
@@ -104,13 +108,11 @@ function CategoryForm() {
   };
 
   return (
-    <Card className="p-5 sm:p-6">
-      <h2 className="border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-        Add a category
-      </h2>
+    <Panel className="p-4 sm:p-5">
+      <h2 className="text-[15px]">Add a category</h2>
 
       <form onSubmit={submit} className="mt-4 space-y-5" noValidate>
-        {error && !error.fields.length && <InlineAlert>{error.message}</InlineAlert>}
+        {error && !error.fields.length && <ErrorNote>{error.message}</ErrorNote>}
 
         <div className="grid gap-5 sm:grid-cols-[1fr_7rem]">
           <Input
@@ -150,7 +152,7 @@ function CategoryForm() {
           Add category
         </Button>
       </form>
-    </Card>
+    </Panel>
   );
 }
 
@@ -172,13 +174,11 @@ function IconPicker({
 }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em]">
-        Icon
-      </legend>
+      <legend className="mb-1.5 text-[13px] font-medium">Icon</legend>
       <div
         role="radiogroup"
         aria-label="Category icon"
-        className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2"
+        className="grid grid-cols-[repeat(auto-fill,2.75rem)] gap-1.5"
       >
         {ICON_KEYS.map((key) => {
           const selected = key === value;
@@ -192,10 +192,10 @@ function IconPicker({
               title={key.replace(/-/g, ' ')}
               onClick={() => onChange(key)}
               className={cn(
-                'flex aspect-square items-center justify-center border border-line transition-transform duration-300 ease-[var(--ease-snap)]',
+                'flex aspect-square items-center justify-center rounded-[10px] border transition-colors',
                 selected
-                  ? 'bg-edge text-canvas'
-                  : 'bg-surface text-muted hover:-translate-y-0.5 hover:text-body',
+                  ? 'border-accent/70 bg-accent/10 text-accent'
+                  : 'border-line text-muted hover:bg-surface-2 hover:text-body',
               )}
             >
               {/* Rendered from the same map the category strip uses, so what you
@@ -206,12 +206,9 @@ function IconPicker({
         })}
       </div>
       {error && (
-        <p
-          role="alert"
-          className="rounded-full mt-1.5 inline-block bg-edge px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase text-canvas"
-        >
-          {error}
-        </p>
+        <div className="mt-2">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
       )}
     </fieldset>
   );
@@ -227,6 +224,7 @@ function IconPreview({ iconKey }: { iconKey: IconKey }) {
 function CategoryRow({ category }: { category: CategoryCount }) {
   const update = useUpdateCategory();
   const remove = useDeleteCategory();
+  const ask = useAsk();
 
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(category.label);
@@ -247,27 +245,18 @@ function CategoryRow({ category }: { category: CategoryCount }) {
   };
 
   return (
-    <li
-      className={cn(
-        'rounded-slab border border-line bg-surface p-3.5 shadow-hard-sm',
-        !category.active && 'opacity-80',
-      )}
-    >
+    <li className="space-y-3 p-3.5 sm:px-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center border border-line bg-surface-2">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2">
           <CategoryIcon category={category.slug} className="size-5 text-body" aria-hidden />
         </span>
 
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-[13px]">
+        <span className="min-w-0 flex-1 basis-40">
+          <span className="flex items-center gap-2 text-[14px]">
             {category.label}
-            {!category.active && (
-              <span className="rounded-full ml-2 border border-line bg-edge px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase text-canvas">
-                Retired
-              </span>
-            )}
+            {!category.active && <Tag>Retired</Tag>}
           </span>
-          <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
+          <span className="mt-0.5 block font-mono text-[12px] sm:truncate text-muted">
             /{category.slug} · {category.count} {category.count === 1 ? 'launch' : 'launches'} ·
             order {category.order}
           </span>
@@ -295,10 +284,14 @@ function CategoryRow({ category }: { category: CategoryCount }) {
               variant="danger"
               size="sm"
               loading={remove.isPending}
-              onClick={() => {
-                if (window.confirm(`Delete "${category.label}"? It holds no launches.`)) {
-                  remove.mutate(category.id);
-                }
+              onClick={async () => {
+                const sure = await ask.confirm({
+                  title: `Delete ${category.label}?`,
+                  body: 'It holds no launches. This cannot be undone.',
+                  action: 'Delete category',
+                  danger: true,
+                });
+                if (sure) remove.mutate(category.id);
               }}
             >
               Delete
@@ -307,17 +300,10 @@ function CategoryRow({ category }: { category: CategoryCount }) {
         </div>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 border border-line bg-edge px-3 py-2 font-mono text-[11px] font-medium uppercase text-canvas"
-        >
-          {error.message}
-        </p>
-      )}
+      {error && <ErrorNote>{error.message}</ErrorNote>}
 
       {editing && (
-        <div className="mt-4 space-y-4 border-t border-line pt-4">
+        <div className="space-y-4 border-t border-line pt-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="Name"

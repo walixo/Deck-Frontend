@@ -98,14 +98,21 @@ export function Textarea({ label, hint, error, counter, className, ...props }: T
   );
 }
 
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
 interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
   label: string;
   hint?: string;
   error?: string;
-  options: { value: string; label: string }[];
+  options: SelectOption[];
+  /** Shown after `options`, each under its own heading. */
+  groups?: { label: string; options: SelectOption[] }[];
 }
 
-export function Select({ label, hint, error, options, className, ...props }: SelectProps) {
+export function Select({ label, hint, error, options, groups, className, ...props }: SelectProps) {
   const id = useId();
   return (
     <FieldShell label={label} htmlFor={id} hint={hint} error={error}>
@@ -126,6 +133,15 @@ export function Select({ label, hint, error, options, className, ...props }: Sel
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
+        ))}
+        {groups?.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
     </FieldShell>

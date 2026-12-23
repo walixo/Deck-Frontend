@@ -559,6 +559,38 @@ export interface AdminOverview {
   people: { users: number; admins: number };
 }
 
+/** One length of time against the same length before it. */
+export interface InsightSpan {
+  current: number;
+  previous: number;
+}
+
+export interface InsightMetric {
+  /** One total per entry in `AdminInsights.months`. */
+  months: number[];
+  total: number;
+  days30: InsightSpan;
+  days90: InsightSpan;
+  days180: InsightSpan;
+  /** The months charted, against the same dates a year earlier. */
+  year: InsightSpan;
+}
+
+export type InsightKey = 'collected' | 'orders' | 'people' | 'launches';
+
+/** Queues the overview does not count. */
+export type WaitingKey =
+  'fundraises' | 'imports' | 'acquisitions' | 'custom' | 'games' | 'challenges' | 'match';
+
+export interface AdminInsights {
+  currency: string;
+  /** YYYY-MM, oldest first, ending with this month. */
+  months: string[];
+  metrics: Record<InsightKey, InsightMetric>;
+  ordersByStatus: { status: OrderStatus; count: number }[];
+  waiting: Record<WaitingKey, number>;
+}
+
 export interface AdminUser extends PublicUser {
   email: string;
   role: 'user' | 'admin';

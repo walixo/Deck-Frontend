@@ -108,6 +108,10 @@ export const MATCH_PRIVACY: LegalDocument = {
               'Which alerts you have on, when you last opened Match, and when we last sent you the nightly reminder. Alerts go to your account’s email address.',
             ],
             [
+              'Which privacy notice you’ve seen',
+              'The version of this policy you joined under, or whose notice you last closed, so we tell you once about each change.',
+            ],
+            [
               'Call quality',
               'When a call ends, your browser reports how it sounded: whether it connected, whether it went through the relay, how much audio was lost or delayed, and your phone’s system and browser in broad terms (for example “iOS 17 · Safari”). We use it to find and fix calls that sound bad. Never the audio.',
             ],
@@ -308,7 +312,7 @@ export const MATCH_PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: 'p',
-          text: 'Match keeps two things in your browser’s storage: your sign-in, so you stay signed in, and whether you turned the music off. It sets no cookies of its own. Signing in with Google uses one short-lived Deck cookie to check that the sign-in came back to the browser that started it, and deletes it straight away.',
+          text: 'Match keeps a few things in your browser’s storage: your sign-in, so you stay signed in; whether you turned the music off or folded your Usage card; and the code from a gift card or invite link you opened, until it’s used. It sets no cookies of its own. Signing in with Google uses one short-lived Deck cookie to check that the sign-in came back to the browser that started it, and deletes it straight away.',
         },
       ],
     },

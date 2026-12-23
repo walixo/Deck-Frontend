@@ -29,6 +29,7 @@ import type {
 import { Countdown } from './Countdown';
 import { LobbyTiles } from './LobbyTiles';
 import { MatchList } from './MatchList';
+import { PolicyNotice } from './PolicyNotice';
 import { WalletDrawer } from './WalletDrawer';
 import { YouDrawer } from './YouDrawer';
 import { ZonesDrawer } from './zones/ZonesDrawer';
@@ -221,6 +222,9 @@ export function Lobby({
 
   return (
     <div className="space-y-10">
+      {profile.policyNotice && (
+        <PolicyNotice version={profile.policyNotice} onSave={onSaveSetting} />
+      )}
       {open ? (
         <div className="text-center">
           <p className={EYEBROW}>

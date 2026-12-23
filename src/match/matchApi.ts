@@ -87,6 +87,8 @@ export interface MatchProfile extends MatchHandles {
   bio: string;
   streak: MatchStreak;
   emailAlerts: MatchEmailAlerts;
+  /** A changed privacy policy to tell them about, by version; null once they closed the notice. */
+  policyNotice?: string | null;
 }
 
 /** Which emails they get: date updates, missed call backs, "Match opens tonight". */
@@ -104,6 +106,7 @@ export interface MatchSettingChange {
   city?: string;
   bio?: string;
   emailAlerts?: Partial<MatchEmailAlerts>;
+  policySeen?: string;
 }
 
 /** Age, city and bio: asked at setup, changeable from the You drawer. */

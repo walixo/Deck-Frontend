@@ -104,6 +104,10 @@ export const MATCH_PRIVACY: LegalDocument = {
               'If you and a match both tap “Go on a date”: the call it came from, and the day, time, kind of place and place either of you suggests, who suggested it, and whether it was accepted or called off.',
             ],
             [
+              'Notifications in Match',
+              'What the bell shows you: dates, missed calls, gifts, replies to your zone posts and bonuses, each with when it happened, and how far you’ve read.',
+            ],
+            [
               'Email alerts',
               'Which alerts you have on, when you last opened Match, and when we last sent you the nightly reminder. Alerts go to your account’s email address.',
             ],
@@ -299,6 +303,7 @@ export const MATCH_PRIVACY: LegalDocument = {
             'What Temi remembers: until you clear it, or ask us to delete your account. The words of a call: deleted once her notes are written, usually within a few minutes.',
             'What Google receives on a call with Temi: up to 55 days, kept by Google.',
             'Date plans: until you ask us to delete your account.',
+            'Notifications in Match: 30 days.',
             'Reports and bans: 2 years, so a banned person cannot simply come back.',
             'Purchase and top-up records: 5 years.',
             'Your verification selfie: deleted at the decision, usually within a day.',

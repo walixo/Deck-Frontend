@@ -12,6 +12,8 @@ import {
   type MatchGift,
   type MatchGiftCard,
   type MatchGiftCards,
+  type MatchNotice,
+  type MatchNotices,
   type MatchBrandCards,
   type MatchBrandOrder,
   type MatchBilling,
@@ -42,7 +44,7 @@ import { BrandCardShowSheet, BrandCardsSheet } from './brandcards';
 import { GiftBar, TonightBanner, TopUpSheet, VerifiedMark, PayButton } from './money';
 import { Setup } from './Setup';
 import { CARD, EYEBROW, LABEL, LOVE, PILL, PRIMARY, QUIET, SOFT } from './styles';
-import { Lobby } from './lobby/Lobby';
+import { Lobby, type LobbyPlace } from './lobby/Lobby';
 import { HandlesEditor, OpenLink, PingCard } from './parts';
 import {
   SITES,
@@ -56,6 +58,7 @@ import {
   REPORT_REASONS,
 } from './util';
 import { isIOS, subscribeToPings, unsubscribeFromPings, useWakeLock } from './device';
+import { NoticeBell } from './NoticeBell';
 import { TwoOrbs } from './TwoOrbs';
 import { VoiceCall } from './voiceCall';
 import { CompanionScreen } from './CompanionScreen';
@@ -167,7 +170,7 @@ function timeNote(note: { kind: string; by: 'you' | 'them' } | null): string | n
 function status(online: Online): string {
   if (!online.hours.open) return `Opens ${timeOf(online.hours.opensAt)}`;
   if (online.live) return `${online.live.total.toLocaleString()} online`;
-  return online.available.male && online.available.female ? 'Busy' : 'Quiet right now';
+  return online.available.male && online.available.female ? 'Busy' : 'Quiet';
 }
 
 export function MatchApp({
@@ -230,10 +233,16 @@ export function MatchApp({
   /* "Go on a date" for the call that just ended: asked by this person, and by both. */
   const [dateAsk, setDateAsk] = useState({ said: false, mutual: false });
   const [dates, setDates] = useState<MatchDate[]>([]);
-  /* The AI companions, which one is open, and whether leaving them is to top up. */
+  /* What the bell lists; null until loaded. */
+  const [notices, setNotices] = useState<MatchNotices | null>(null);
+  /* The AI companions, and which one is open. */
   const [companions, setCompanions] = useState<MatchCompanions | null>(null);
   const [companionId, setCompanionId] = useState<string | null>(null);
-  const [toWallet, setToWallet] = useState(false);
+  /* Where the lobby should open. A new `trip` opens it afresh there. */
+  const [visit, setVisit] = useState<{ trip: number; to: LobbyPlace | null }>({
+    trip: 0,
+    to: null,
+  });
   /* The date whose plan is being written, in the planner sheet. */
   const [planning, setPlanning] = useState<MatchDate | null>(null);
   /* A call back ringing, either way, with when it stops on this device's clock. */
@@ -262,6 +271,13 @@ export function MatchApp({
     void matchApi
       .matches()
       .then(setMatches)
+      .catch(() => undefined);
+  }, []);
+
+  const refreshNotices = useCallback(() => {
+    void matchApi
+      .notices()
+      .then(setNotices)
       .catch(() => undefined);
   }, []);
 
@@ -332,8 +348,9 @@ export function MatchApp({
     switch (event) {
       case 'hello': {
         setOnline(data.online);
-        /* Anything said in a zone while the line was down. */
+        /* Anything said in a zone, or sent to the bell, while the line was down. */
         refreshZones();
+        refreshNotices();
         /* Back after a reload: a call or a place in line cannot be resumed
            without the microphone and the call itself, so let them go. */
         const hello = raw as { state: string; call: { callId: string } | null };
@@ -554,6 +571,9 @@ export function MatchApp({
         sayZoneNews(news);
         break;
       }
+      case 'notice':
+        refreshNotices();
+        break;
       case 'invite': {
         const bonus = raw as { message: string };
         setNotice(`🎉 ${bonus.message}`);
@@ -849,6 +869,27 @@ export function MatchApp({
     }
   };
 
+  /** Opens the planner, clearing any message: it would sit over the Send button. */
+  const openPlanner = (date: MatchDate) => {
+    setNotice('');
+    setPlanning(date);
+  };
+
+  /** Takes them to a place in the lobby. */
+  const goTo = (to: LobbyPlace) => {
+    setVisit(({ trip }) => ({ trip: trip + 1, to }));
+    setScreen('lobby');
+    /* Read once, as the lobby appears; the next visit starts as usual. */
+    window.setTimeout(() => setVisit(({ trip }) => ({ trip, to: null })), 0);
+  };
+
+  const seeNotices = () => {
+    const newest = notices?.notices[0];
+    if (!notices?.unread || !newest) return;
+    setNotices({ unread: 0, notices: notices.notices.map((n) => ({ ...n, unread: false })) });
+    void matchApi.seeNotices(newest.at).catch(refreshNotices);
+  };
+
   /** Opens the planner for the date that came from this call. */
   const planDateFor = async (callId: string) => {
     const found =
@@ -856,7 +897,7 @@ export function MatchApp({
       (await matchApi.dates().catch(() => [] as MatchDate[])).find(
         (date) => date.callId === callId,
       );
-    if (found) setPlanning(found);
+    if (found) openPlanner(found);
     else setNotice('Your date is in the lobby under Your dates.');
   };
 
@@ -1282,7 +1323,8 @@ export function MatchApp({
           setNotice('');
           setScreen('companion');
         }}
-        startIn={toWallet ? 'wallet' : null}
+        key={visit.trip}
+        startIn={visit.to}
         zones={zones}
         onZones={(change) =>
           setZones((current) =>
@@ -1294,7 +1336,7 @@ export function MatchApp({
         ringing={Boolean(ring)}
         dates={dates}
         dateBusy={pending?.startsWith('date:') ? pending.slice(5) : null}
-        onPlanDate={setPlanning}
+        onPlanDate={openPlanner}
         onAcceptDate={(date) => void acceptDate(date)}
         onCancelDate={(date) => void cancelDate(date)}
         onSaveHandles={saveHandles}
@@ -1327,12 +1369,7 @@ export function MatchApp({
         secondMinor={companions.secondMinor}
         creditMinor={wallet?.creditMinor ?? profile.creditMinor}
         onBack={() => setScreen('lobby')}
-        onTopUp={() => {
-          setToWallet(true);
-          setScreen('lobby');
-          /* Read once, as the lobby appears; the next visit starts as usual. */
-          window.setTimeout(() => setToWallet(false), 0);
-        }}
+        onTopUp={() => goTo('wallet')}
         onForgot={refreshCompanions}
         onSpent={() => {
           refreshWallet();
@@ -1416,9 +1453,34 @@ export function MatchApp({
       ai={screen === 'companion'}
       online={screen === 'loading' ? null : online}
       onHome={profile ? () => screen === 'ended' && setScreen('lobby') : undefined}
+      bell={
+        screen === 'lobby' &&
+        notices && (
+          <NoticeBell
+            notices={notices}
+            onOpen={seeNotices}
+            onGo={(notice) => goTo(PLACE_OF[notice.kind])}
+          />
+        )
+      }
     >
       {body}
-      <Toast notice={notice} onDone={clearNotice} />
+      <Toast
+        notice={notice}
+        /* A sheet's buttons are at its foot, so over one a message goes to the top. */
+        atTop={Boolean(
+          reporting ||
+          ring ||
+          planning ||
+          buyingGiftCard ||
+          shownCard ||
+          browsingBrands ||
+          shownBrand ||
+          (redeemCode && screen === 'lobby') ||
+          topUpReason,
+        )}
+        onDone={clearNotice}
+      />
       {reporting && <ReportSheet onReport={report} onClose={() => setReporting(false)} />}
       {ring && <RingSheet ring={ring} onAnswer={answerRing} onEnd={endRing} />}
       {planning && (
@@ -1472,7 +1534,7 @@ export function MatchApp({
  * Messages float at the foot of the screen, over whatever is there, so a tap
  * low in the lobby still shows its result. Each one goes after a few seconds.
  */
-function Toast({ notice, onDone }: { notice: string; onDone: () => void }) {
+function Toast({ notice, atTop, onDone }: { notice: string; atTop: boolean; onDone: () => void }) {
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(onDone, Math.min(9000, 3500 + notice.length * 40));
@@ -1482,7 +1544,12 @@ function Toast({ notice, onDone }: { notice: string; onDone: () => void }) {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className={cn(
+        'pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4',
+        atTop
+          ? 'top-0 pt-[max(1rem,env(safe-area-inset-top))]'
+          : 'bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]',
+      )}
     >
       {notice && (
         <button
@@ -1498,15 +1565,27 @@ function Toast({ notice, onDone }: { notice: string; onDone: () => void }) {
   );
 }
 
+/** Where each kind of notification leads. */
+const PLACE_OF: Record<MatchNotice['kind'], LobbyPlace> = {
+  date: 'dates',
+  missed: 'matches',
+  gift: 'matches',
+  reply: 'zones',
+  invite: 'wallet',
+};
+
 function Shell({
   online,
   ai,
+  bell,
   onHome,
   children,
 }: {
   online: Online | null;
   /** On an AI companion's screen, where the promise about recording is Google's to keep. */
   ai: boolean;
+  /** The notifications bell, where it shows. */
+  bell?: ReactNode;
   onHome?: () => void;
   children: ReactNode;
 }) {
@@ -1517,7 +1596,7 @@ function Shell({
         <div className="absolute -bottom-56 -right-32 size-[34rem] rounded-full bg-[#9d6bff]/12 blur-3xl" />
         <div className="absolute -bottom-64 -left-40 size-[30rem] rounded-full bg-[#ff7a59]/[0.07] blur-3xl" />
       </div>
-      <header className="mx-auto flex w-full max-w-[40rem] items-center justify-between px-5 py-5">
+      <header className="relative z-40 mx-auto flex w-full max-w-[40rem] items-center justify-between px-5 py-5">
         <button
           type="button"
           onClick={onHome}
@@ -1528,7 +1607,7 @@ function Shell({
           <span
             className={cn('size-[7px] rounded-full shadow-[0_0_8px_rgb(255_92_138_/_0.8)]', LOVE)}
           />
-          <span className="hidden items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-white/45 min-[400px]:inline-flex">
+          <span className="hidden items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-white/45 min-[460px]:inline-flex">
             by
             <Wordmark title="Deck" className="h-[9px] w-auto text-white/70" />
           </span>
@@ -1548,6 +1627,7 @@ function Shell({
             </span>
           )}
           <MusicToggle />
+          {bell}
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[40rem] flex-1 flex-col justify-center px-5 pb-10">

@@ -7,8 +7,9 @@ import { lagosDay } from './dateWords';
 import { LobbyTiles, QuickTiles } from './lobby/LobbyTiles';
 import { MatchList } from './lobby/MatchList';
 import { ZoneOrb } from './lobby/zones/ZoneOrb';
-import type { MatchDate, MatchMatch, MatchWallet, MatchZones } from './matchApi';
+import type { MatchDate, MatchNotice, MatchMatch, MatchWallet, MatchZones } from './matchApi';
 import { CARD, CHIP, EYEBROW, FIELD, LABEL, LINK, LOVE, PRIMARY, QUIET, SOFT } from './styles';
+import { NoticeList } from './NoticeBell';
 import { TwoOrbs } from './TwoOrbs';
 import { VoiceOrb } from './VoiceOrb';
 
@@ -181,6 +182,33 @@ const DATES: MatchDate[] = [
     place: '',
     mine: true,
   }),
+];
+
+const NOTICES: MatchNotice[] = [
+  {
+    id: '1',
+    kind: 'date',
+    title: '@bisi_o suggested a date',
+    body: 'Coffee at Café Neo, Lekki. Accept it or suggest another.',
+    at: hoursAgo(0.2),
+    unread: true,
+  },
+  {
+    id: '2',
+    kind: 'missed',
+    title: 'You missed a call from @ada.sings',
+    body: 'Call them back from Your matches while Match is open.',
+    at: hoursAgo(5),
+    unread: false,
+  },
+  {
+    id: '3',
+    kind: 'gift',
+    title: '@ada.sings sent you a rose',
+    body: 'They’re in Your matches.',
+    at: hoursAgo(30),
+    unread: false,
+  },
 ];
 
 const nothing = () => undefined;
@@ -440,6 +468,15 @@ export function MatchStyleguide() {
             onAccept={nothing}
             onCancel={nothing}
           />
+        </Section>
+
+        <Section
+          title="Notifications"
+          note="Behind the bell, one line for each thing. Pink until you’ve seen it."
+        >
+          <div className="rounded-[22px] border border-white/12 bg-[#18141a] p-2">
+            <NoticeList notices={NOTICES} onGo={nothing} />
+          </div>
         </Section>
 
         <Section title="Words">

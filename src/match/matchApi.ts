@@ -220,6 +220,22 @@ export interface MatchCompanions {
   companions: MatchCompanion[];
 }
 
+/** One line in the bell. */
+export interface MatchNotice {
+  id: string;
+  kind: 'date' | 'missed' | 'gift' | 'reply' | 'invite';
+  title: string;
+  body: string;
+  at: string;
+  unread: boolean;
+}
+export interface MatchNotices {
+  /** How many they haven't seen. */
+  unread: number;
+  /** The latest, newest first. */
+  notices: MatchNotice[];
+}
+
 export type MatchSpendPeriod = 'month' | 'last' | 'week';
 export type MatchSpendGroup = 'calls' | 'companion' | 'gifts' | 'plus' | 'nights';
 
@@ -439,9 +455,15 @@ export type MatchEvent =
   | 'ring'
   | 'ring-ended'
   | 'date'
-  | 'zone';
+  | 'zone'
+  /** Something new for the bell. */
+  | 'notice';
 
 export const matchApi = {
+  notices: () => request<MatchNotices>('get', '/match/notices'),
+  /** Seen up to the newest one shown, so one that lands meanwhile stays new. */
+  seeNotices: (until: string) =>
+    request<{ seen: boolean }>('post', '/match/notices/seen', { until }),
   companions: () => request<MatchCompanions>('get', '/match/companions'),
   /** A one-use pass for the call's WebSocket, good for half a minute. */
   callCompanion: (id: string) =>

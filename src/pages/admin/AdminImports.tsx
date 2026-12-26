@@ -1,10 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  Note,
+  PageCount,
+  PageIntro,
+  Panel,
+  Tabs,
+  Tag,
+} from '@/components/admin/ui';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { ImageUpload } from '@/components/ui/ImageUpload';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState, InlineAlert } from '@/components/ui/States';
 import { useCategories } from '@/hooks/useCategories';
 import {
   useCreateCandidate,
@@ -22,7 +33,7 @@ import {
   type ListingRequest,
 } from '@/hooks/useImports';
 import { AFRICAN_COUNTRIES, countryName } from '@/lib/africa';
-import { cn, PRICING_LABELS, prettyUrl } from '@/lib/utils';
+import { PRICING_LABELS, prettyUrl } from '@/lib/utils';
 import type { PricingModel } from '@/types';
 
 /**
@@ -42,58 +53,46 @@ import type { PricingModel } from '@/types';
 
 type Tab = ImportStatus | 'requests';
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'pending', label: 'To review' },
-  { key: 'published', label: 'Published' },
-  { key: 'rejected', label: 'Rejected' },
-  { key: 'requests', label: 'Claims & removals' },
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'pending', label: 'To review' },
+  { value: 'published', label: 'Published' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'requests', label: 'Claims & removals' },
 ];
 
 export function AdminImports() {
   const [tab, setTab] = useState<Tab>('pending');
   const [adding, setAdding] = useState(false);
   const counts = useImportQueue('pending').data?.meta?.counts;
+  const { data: openRequests } = useListingRequests('open');
 
   return (
-    <div>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <h1 className="text-2xl">Imports</h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">
-            African products Deck lists on their founders’ behalf. Each one is checked here before
-            it goes live, never competes on the board, and can be claimed or taken down by the
-            people behind it.
-          </p>
-        </div>
-        {!adding && <Button onClick={() => setAdding(true)}>Add a product</Button>}
-      </header>
+    <div className="space-y-6">
+      {counts && (
+        <PageCount>{(counts.pending ?? 0) + (openRequests?.length ?? 0)} waiting</PageCount>
+      )}
+      <PageIntro action={!adding && <Button onClick={() => setAdding(true)}>Add a product</Button>}>
+        African products Deck lists on their founders’ behalf. Each one is checked here before it
+        goes live, never competes on the board, and can be claimed or taken down by the people
+        behind it.
+      </PageIntro>
 
       {adding && (
-        <section className="mb-8 rounded-slab border border-line bg-surface p-5 shadow-hard">
-          <h2 className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-            New candidate
-          </h2>
+        <Panel className="p-4 sm:p-5">
+          <h2 className="mb-4 text-[15px]">New candidate</h2>
           <CandidateForm onDone={() => setAdding(false)} />
-        </section>
+        </Panel>
       )}
 
-      <nav aria-label="Import views" className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            onClick={() => setTab(entry.key)}
-            aria-pressed={tab === entry.key}
-            className={cn(
-              'rounded-full border border-line px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em]',
-              tab === entry.key ? 'bg-pop text-on-pop' : 'bg-surface text-muted hover:text-body',
-            )}
-          >
-            {entry.label}
-            {entry.key !== 'requests' && counts?.[entry.key] ? ` · ${counts[entry.key]}` : ''}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        label="Import views"
+        value={tab}
+        onChange={setTab}
+        options={TABS.map((entry) => ({
+          ...entry,
+          count: entry.value === 'requests' ? openRequests?.length : counts?.[entry.value],
+        }))}
+      />
 
       {tab === 'requests' ? <RequestList /> : <QueueList status={tab} />}
     </div>
@@ -103,14 +102,15 @@ export function AdminImports() {
 /* ---------------------------------------------------------------- queue -- */
 
 function QueueList({ status }: { status: ImportStatus }) {
-  const { data, isLoading } = useImportQueue(status);
+  const { data, isLoading, error, refetch } = useImportQueue(status);
   const rows = data?.data ?? [];
 
-  if (isLoading) return <Skeleton className="h-40 w-full" />;
+  if (isLoading) return <Loading className="h-48" />;
+  if (!data) return <LoadError error={error} onRetry={() => void refetch()} />;
 
   if (!rows.length) {
     return (
-      <EmptyState
+      <Empty
         title={status === 'pending' ? 'Nothing to review' : `Nothing ${status}`}
         description={
           status === 'pending'
@@ -153,15 +153,15 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
 
   if (mode === 'edit') {
     return (
-      <article className="rounded-slab border border-line bg-surface p-5 shadow-hard">
+      <Panel className="p-4 sm:p-5">
         <CandidateForm candidate={candidate} onDone={() => setMode('view')} />
-      </article>
+      </Panel>
     );
   }
 
   return (
-    <article className="rounded-slab border border-line bg-surface shadow-hard">
-      <div className="p-4">
+    <Panel>
+      <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           {/* The logo, or a dashed gap where one is missing — so the queue
               shows at a glance which listings still need one before they go
@@ -170,33 +170,33 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
             <img
               src={candidate.logoUrl}
               alt=""
-              className="size-9 shrink-0 rounded-slab border border-line object-contain"
+              className="size-9 shrink-0 rounded-[9px] border border-line object-contain"
             />
           ) : (
             <span
               title="No logo yet"
-              className="flex size-9 shrink-0 items-center justify-center rounded-slab border border-dashed border-line font-mono text-[9px] uppercase text-muted"
+              className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-[#4a4a4a] font-mono text-[10px] text-muted"
             >
               logo
             </span>
           )}
-          <h3 className="font-display text-base">{candidate.name}</h3>
-          <Chip>{categoryLabel}</Chip>
-          {candidate.country && <Chip>{countryName(candidate.country)}</Chip>}
-          <Chip>{candidate.origin}</Chip>
+          <h2 className="text-[16px]">{candidate.name}</h2>
+          <Tag>{categoryLabel}</Tag>
+          {candidate.country && <Tag>{countryName(candidate.country)}</Tag>}
+          <Tag>{candidate.origin}</Tag>
         </div>
-        <p className="mt-1 text-sm text-body">{candidate.tagline}</p>
-        <p className="mt-2 text-sm leading-relaxed text-muted text-pretty">
+        <p className="mt-2.5 text-sm text-body">{candidate.tagline}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted text-pretty">
           {candidate.description}
         </p>
 
-        <dl className="mt-3 grid gap-x-6 gap-y-1 font-mono text-[11px] uppercase sm:grid-cols-2">
+        <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
           <Fact term="Website">
             <a
               href={candidate.websiteUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="normal-case underline underline-offset-2"
+              className="font-mono text-[12px] underline underline-offset-4"
             >
               {candidate.domain}
             </a>
@@ -205,7 +205,7 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
           <Fact term="Pricing">{PRICING_LABELS[candidate.pricing]}</Fact>
           {candidate.founders.length > 0 && (
             <Fact term="Founders">
-              <span className="normal-case">
+              <span>
                 {candidate.founders
                   .map((founder) =>
                     founder.headline ? `${founder.name} (${founder.headline})` : founder.name,
@@ -217,10 +217,10 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
         </dl>
 
         <div className="mt-3">
-          <p className="font-mono text-[11px] uppercase text-muted">Sources</p>
+          <h3 className="text-[13px] tracking-normal text-muted">Sources</h3>
           <ul className="mt-1 space-y-0.5">
             {candidate.sourceUrls.map((url) => (
-              <li key={url} className="truncate text-sm">
+              <li key={url} className="truncate font-mono text-[12px] leading-5">
                 <a
                   href={url}
                   target="_blank"
@@ -235,17 +235,17 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
         </div>
 
         {candidate.notes && (
-          <p className="mt-3 rounded-slab bg-surface-2 px-3 py-2 text-xs text-muted">
-            Note: {candidate.notes}
-          </p>
+          <div className="mt-3">
+            <Note>Note: {candidate.notes}</Note>
+          </div>
         )}
         {candidate.status === 'rejected' && candidate.rejectionReason && (
-          <p className="mt-3 text-xs text-muted">Rejected: {candidate.rejectionReason}</p>
+          <p className="mt-3 text-[13px] text-muted">Rejected: {candidate.rejectionReason}</p>
         )}
         {candidate.status === 'published' && candidate.item && (
           <Link
             to={`/item/${candidate.item.slug}`}
-            className="mt-3 inline-block font-mono text-[11px] uppercase underline underline-offset-2"
+            className="mt-3 inline-block text-[13px] underline underline-offset-4"
           >
             View the listing →
           </Link>
@@ -253,7 +253,7 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
       </div>
 
       {candidate.status === 'pending' && (
-        <div className="border-t border-line p-4">
+        <div className="border-t border-line p-4 sm:px-5">
           {mode === 'reject' ? (
             <div className="space-y-3">
               <Textarea
@@ -267,6 +267,7 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
+                  variant="danger"
                   disabled={reason.trim().length < 4}
                   loading={reject.isPending}
                   onClick={() =>
@@ -299,28 +300,20 @@ function CandidateCard({ candidate }: { candidate: ImportCandidate }) {
           )}
           {error && (
             <div className="mt-3">
-              <InlineAlert>{error}</InlineAlert>
+              <ErrorNote>{error}</ErrorNote>
             </div>
           )}
         </div>
       )}
-    </article>
-  );
-}
-
-function Chip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
-      {children}
-    </span>
+    </Panel>
   );
 }
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="text-muted">{term}</dt>
-      <dd className="min-w-0 truncate text-body">{children}</dd>
+      <dt className="w-20 shrink-0 text-muted">{term}</dt>
+      <dd className="min-w-0 break-words text-body">{children}</dd>
     </div>
   );
 }
@@ -527,9 +520,7 @@ function CandidateForm({ candidate, onDone }: { candidate?: ImportCandidate; onD
       />
 
       <fieldset className="space-y-3">
-        <legend className="font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-          Founders
-        </legend>
+        <legend className="text-[13px] font-medium">Founders</legend>
         {founders.map((row, index) => (
           <FounderFields
             key={index}
@@ -567,7 +558,7 @@ function CandidateForm({ candidate, onDone }: { candidate?: ImportCandidate; onD
         hint="Never shown publicly."
       />
 
-      {error && <InlineAlert>{error}</InlineAlert>}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={create.isPending || update.isPending}>
@@ -594,7 +585,7 @@ function FounderFields({
   const { data: matches } = useFounderSearch(row.founderId ? '' : row.name);
 
   return (
-    <div className="rounded-slab border border-line p-3">
+    <div className="rounded-xl border border-line p-3.5">
       <div className="grid gap-3 sm:grid-cols-2">
         <Input
           label="Name"
@@ -611,7 +602,7 @@ function FounderFields({
         />
       </div>
       {row.founderId ? (
-        <p className="mt-2 font-mono text-[11px] uppercase text-muted">
+        <p className="mt-2 text-[13px] text-muted">
           Linked to an existing founder record ·{' '}
           <button
             type="button"
@@ -625,7 +616,7 @@ function FounderFields({
         matches &&
         matches.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
-            <span className="font-mono text-[11px] uppercase text-muted">Already listed:</span>
+            <span className="text-[13px] text-muted">Already listed:</span>
             {matches.map((match) => (
               <button
                 key={match.id}
@@ -637,7 +628,7 @@ function FounderFields({
                     founderId: match.id,
                   })
                 }
-                className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] uppercase hover:bg-surface-2"
+                className="rounded-md border border-line px-2 py-0.5 text-[13px] hover:bg-surface-2"
               >
                 {match.name}
                 {match.headline ? ` · ${match.headline}` : ''}
@@ -646,18 +637,19 @@ function FounderFields({
           </div>
         )
       )}
-      <Textarea
-        label="Public links"
-        rows={2}
-        value={row.links}
-        onChange={(e) => onChange({ links: e.target.value })}
-        className="mt-3"
-        hint="One per line. Only links they publish professionally — never a personal email or phone number."
-      />
+      <div className="mt-3">
+        <Textarea
+          label="Public links"
+          rows={2}
+          value={row.links}
+          onChange={(e) => onChange({ links: e.target.value })}
+          hint="One per line. Only links they publish professionally — never a personal email or phone number."
+        />
+      </div>
       <button
         type="button"
         onClick={onRemove}
-        className="mt-2 font-mono text-[11px] uppercase text-muted underline"
+        className="mt-2 text-[13px] text-muted underline underline-offset-4 hover:text-body"
       >
         Remove founder
       </button>
@@ -669,35 +661,25 @@ function FounderFields({
 
 function RequestList() {
   const [status, setStatus] = useState<ListingRequest['status']>('open');
-  const { data: requests, isLoading } = useListingRequests(status);
+  const { data: requests, isLoading, error, refetch } = useListingRequests(status);
 
   return (
-    <div>
-      <div className="mb-4 flex gap-2">
-        {(['open', 'resolved', 'dismissed'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setStatus(value)}
-            aria-pressed={status === value}
-            className={cn(
-              'font-mono text-[11px] uppercase underline-offset-4',
-              status === value ? 'text-body underline' : 'text-muted hover:text-body',
-            )}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-
+    <div className="space-y-4">
+      <Tabs
+        label="Requests to show"
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: 'open', label: 'Open' },
+          { value: 'resolved', label: 'Resolved' },
+          { value: 'dismissed', label: 'Dismissed' },
+        ]}
+      />
       {isLoading ? (
-        <Skeleton className="h-28 w-full" />
-      ) : !requests?.length ? (
-        <EmptyState
-          title={status === 'open' ? 'No open requests' : `Nothing ${status}`}
-          description="“This is mine” and “take this down” requests from listing pages arrive here."
-        />
-      ) : (
+        <Loading className="h-28" />
+      ) : !requests ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : requests.length ? (
         <ul className="space-y-3">
           {requests.map((request) => (
             <li key={request._id}>
@@ -705,6 +687,11 @@ function RequestList() {
             </li>
           ))}
         </ul>
+      ) : (
+        <Empty
+          title={status === 'open' ? 'No open requests' : `Nothing ${status}`}
+          description="“This is mine” and “take this down” requests from listing pages arrive here."
+        />
       )}
     </div>
   );
@@ -730,34 +717,26 @@ function RequestCard({ request }: { request: ListingRequest }) {
   };
 
   return (
-    <article className="rounded-slab border border-line bg-surface p-4 shadow-hard">
+    <Panel className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={cn(
-            'rounded-full border border-line px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]',
-            request.kind === 'claim' ? 'bg-pop text-on-pop' : 'bg-edge text-canvas',
-          )}
-        >
+        <Tag tone={request.kind === 'claim' ? 'blue' : 'orange'}>
           {request.kind === 'claim' ? 'Claim' : 'Removal'}
-        </span>
-        {request.item ? (
-          <Link
-            to={`/item/${request.item.slug}`}
-            className="font-display text-base hover:text-accent"
-          >
-            {request.item.name}
-          </Link>
-        ) : (
-          <span className="font-display text-base text-muted">Listing removed</span>
-        )}
-        <span className="font-mono text-[11px] uppercase text-muted">
-          {new Date(request.createdAt).toLocaleDateString('en-GB')}
-        </span>
+        </Tag>
+        <h2 className="text-[15px]">
+          {request.item ? (
+            <Link to={`/item/${request.item.slug}`} className="underline-offset-4 hover:underline">
+              {request.item.name}
+            </Link>
+          ) : (
+            <span className="text-muted">Listing removed</span>
+          )}
+        </h2>
+        <Meta>{new Date(request.createdAt).toLocaleDateString('en-GB')}</Meta>
       </div>
       <p className="mt-2 text-sm text-body">
         {request.name}
         {request.relationship ? ` · ${request.relationship}` : ''} ·{' '}
-        <a href={`mailto:${request.email}`} className="underline underline-offset-2">
+        <a href={`mailto:${request.email}`} className="break-all underline underline-offset-4">
           {request.email}
         </a>
         {request.account && (
@@ -768,7 +747,7 @@ function RequestCard({ request }: { request: ListingRequest }) {
         <p className="mt-2 text-sm leading-relaxed text-muted text-pretty">{request.message}</p>
       )}
       {request.resolutionNote && (
-        <p className="mt-2 text-xs text-muted">Outcome: {request.resolutionNote}</p>
+        <p className="mt-2 text-[13px] text-muted">Outcome: {request.resolutionNote}</p>
       )}
 
       {request.status === 'open' && (
@@ -788,9 +767,9 @@ function RequestCard({ request }: { request: ListingRequest }) {
               Dismiss
             </Button>
           </div>
-          {error && <InlineAlert>{error}</InlineAlert>}
+          {error && <ErrorNote>{error}</ErrorNote>}
         </div>
       )}
-    </article>
+    </Panel>
   );
 }

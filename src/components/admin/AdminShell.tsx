@@ -1,90 +1,17 @@
-import {
-  AdjustmentsHorizontalIcon,
-  BanknotesIcon,
-  BuildingStorefrontIcon,
-  PaintBrushIcon,
-  PuzzlePieceIcon,
-  CpuChipIcon,
-  HeartIcon,
-  ChartPieIcon,
-  ChevronDoubleLeftIcon,
-  ClipboardDocumentCheckIcon,
-  ClipboardDocumentListIcon,
-  GlobeEuropeAfricaIcon,
-  HandRaisedIcon,
-  MegaphoneIcon,
-  Squares2X2Icon,
-  SquaresPlusIcon,
-  TvIcon,
-  UsersIcon,
-} from '@heroicons/react/24/outline';
-import { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Avatar } from '@/components/ui/Avatar';
+import { Bars3Icon } from '@heroicons/react/24/outline';
+import { useQueryClient } from '@tanstack/react-query';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { SectionSkeleton } from '@/components/ui/Skeleton';
-import { useAdminOverview } from '@/hooks/useAdmin';
+import { adminKeys, useAdminInsights, useAdminOverview } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
-
-/**
- * The staff sidebar.
- *
- * Grouped rather than a flat list: eight destinations in one column is a wall,
- * and the groups say what each one is *for* — things needing a decision, things
- * that are configuration, things that are the record.
- */
-/** Which overview counter a destination shows, when it shows one. */
-type QueueKey = 'pendingListings' | 'awaitingFulfilment' | 'sellersOwed' | 'pendingAds';
-
-interface NavItem {
-  to: string;
-  label: string;
-  icon: typeof Squares2X2Icon;
-  end?: boolean;
-  badge?: QueueKey;
-}
-
-/* Annotated rather than inferred: `flatMap` across the groups widens the badge
-   union to `{}` otherwise, and the index into `overview.queues` stops typing. */
-const GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: 'Overview',
-    items: [
-      { to: '/admin', label: 'Dashboard', icon: Squares2X2Icon, end: true },
-      { to: '/admin/audit', label: 'Trail', icon: ClipboardDocumentListIcon },
-    ],
-  },
-  {
-    label: 'Queues',
-    items: [
-      {
-        to: '/admin/listings',
-        label: 'Review',
-        icon: ClipboardDocumentCheckIcon,
-        badge: 'pendingListings',
-      },
-      { to: '/admin/orders', label: 'Orders', icon: ChartPieIcon, badge: 'awaitingFulfilment' },
-      { to: '/admin/disbursements', label: 'Payouts', icon: BanknotesIcon, badge: 'sellersOwed' },
-      { to: '/admin/ads', label: 'Ads', icon: MegaphoneIcon, badge: 'pendingAds' },
-      { to: '/admin/fundraises', label: 'Fundraises', icon: HandRaisedIcon },
-      { to: '/admin/imports', label: 'Imports', icon: GlobeEuropeAfricaIcon },
-      { to: '/admin/acquisitions', label: 'Acquisitions', icon: BuildingStorefrontIcon },
-      { to: '/admin/custom', label: 'Custom prints', icon: PaintBrushIcon },
-      { to: '/admin/games', label: 'Games', icon: PuzzlePieceIcon },
-      { to: '/admin/challenges', label: 'Circuit challenges', icon: CpuChipIcon },
-      { to: '/admin/match', label: 'Match', icon: HeartIcon },
-      { to: '/admin/tv', label: 'Deck TV', icon: TvIcon },
-    ],
-  },
-  {
-    label: 'Workspace',
-    items: [
-      { to: '/admin/site', label: 'Site', icon: AdjustmentsHorizontalIcon },
-      { to: '/admin/categories', label: 'Categories', icon: SquaresPlusIcon },
-      { to: '/admin/users', label: 'People', icon: UsersIcon },
-    ],
-  },
-];
+import type { PublicUser } from '@/types';
+import { AdminSearch } from './AdminSearch';
+import { AdminSidebar } from './AdminSidebar';
+import { AskProvider } from './AskProvider';
+import { CountSlot } from './context';
+import { ALL_ITEMS } from './nav';
 
 const STORAGE_KEY = 'deck-admin-sidebar';
 
@@ -95,30 +22,21 @@ const STORAGE_KEY = 'deck-admin-sidebar';
  * by existing under this element — nobody has to remember to add a check. It
  * waits for the session to resolve before deciding: redirecting on a merely
  * unloaded session would bounce an admin off their own dashboard on refresh.
+ *
+ * It stands outside the site's own layout. This is a tool with its own frame,
+ * and the shop's menu and footer around it were two navigations too many.
  */
 export function AdminShell() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
-  const isAdmin = user?.role === 'admin';
-  const { data: overview } = useAdminOverview(isAdmin);
-
-  /* Read once during initial state rather than in an effect — the collapsed
-     sidebar should be collapsed on first paint, not flick open then shut. */
-  const [collapsed, setCollapsed] = useState(
-    () => globalThis.localStorage?.getItem(STORAGE_KEY) === 'collapsed',
-  );
-
-  useEffect(() => {
-    globalThis.localStorage?.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
-  }, [collapsed]);
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[50dvh] items-center justify-center">
+      <div className="admin-ui dark flex min-h-dvh items-center justify-center bg-canvas">
         <span
           role="status"
           aria-label="Checking your session"
-          className="size-6 animate-spin border border-line border-t-transparent"
+          className="size-6 animate-spin rounded-full border border-muted border-t-transparent"
         />
       </div>
     );
@@ -130,170 +48,168 @@ export function AdminShell() {
 
   /* Signed in but not staff. Home rather than a "forbidden" page: there is
      nothing here for them, and saying so in detail only advertises the area. */
-  if (!isAdmin) return <Navigate to="/" replace />;
+  if (user?.role !== 'admin') return <Navigate to="/" replace />;
+
+  return <Frame user={user} />;
+}
+
+function Frame({ user }: { user: PublicUser }) {
+  const { pathname } = useLocation();
+  const { data: overview } = useAdminOverview();
+  const { data: insights } = useAdminInsights();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const scroller = useRef<HTMLElement>(null);
+
+  /* Read once during initial state rather than in an effect — the collapsed
+     sidebar should be collapsed on first paint, not flick open then shut. */
+  const [collapsed, setCollapsed] = useState(
+    () => globalThis.localStorage?.getItem(STORAGE_KEY) === 'collapsed',
+  );
+
+  useEffect(() => {
+    globalThis.localStorage?.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
+  }, [collapsed]);
+
+  /* The page scrolls inside the panel, so the window's own reset misses it. */
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      /* A slash typed into a field, or behind an open dialog, is just a slash. */
+      const target = event.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable]')) return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      setSearching(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  /* Any decision, on any page, can empty a queue. Watching for them here keeps
+     the sidebar's counts right without each hook having to know about them. */
+  const client = useQueryClient();
+  useEffect(
+    () =>
+      client.getMutationCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'success') return;
+        void client.invalidateQueries({ queryKey: adminKeys.overview() });
+        void client.invalidateQueries({ queryKey: adminKeys.insights() });
+      }),
+    [client],
+  );
+
+  const path = pathname.replace(/\/+$/, '');
+  const title = ALL_ITEMS.find((item) => item.to === path)?.label ?? 'Admin';
+  const shared = { user, overview, insights };
 
   return (
-    <div className="mx-auto flex max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      <aside
-        className={cn(
-          /* Sticky and self-sizing: the nav should stay put while a long order
-             list scrolls beside it. Hidden below md, where the horizontal strip
-             below takes over — a 240px sidebar on a phone is the whole screen. */
-          'sticky top-24 hidden shrink-0 self-start md:block',
-          'rounded-slab border border-line bg-surface shadow-hard',
-          collapsed ? 'w-16' : 'w-60',
-        )}
+    <div className="admin-ui dark h-dvh overflow-hidden bg-[var(--admin-surround)] font-sans antialiased md:pl-5 md:pt-5">
+      <a
+        href="#admin-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-[10px] focus:bg-edge focus:px-4 focus:py-2 focus:text-sm focus:text-canvas"
       >
-        {/* Brand block, in the accent. The one filled area in the sidebar, so
-            the eye lands on it first and everything below reads as a list. */}
-        <div className="flex items-center gap-2.5 border-b border-line bg-pop p-3">
-          <Link
-            to="/"
-            aria-label="Back to Deck"
-            className="flex size-9 shrink-0 items-center justify-center border border-line bg-canvas font-display text-sm text-body"
-          >
-            D
-          </Link>
-          {!collapsed && (
-            <span className="truncate font-display text-sm text-on-pop">Deck admin</span>
-          )}
-        </div>
+        Skip to content
+      </a>
 
-        <nav aria-label="Admin sections" className="p-2">
-          {GROUPS.map((group) => (
-            <div key={group.label} className="mb-2 last:mb-0">
-              {collapsed ? (
-                /* A rule instead of a label. The grouping is still worth
-                   showing when there is no room for its name. */
-                <div aria-hidden="true" className="mx-2 my-2 border-t border-edge/30" />
-              ) : (
-                <p className="px-2 pb-1 pt-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted">
-                  {group.label}
-                </p>
-              )}
-
-              <ul className="space-y-1">
-                {group.items.map((item) => {
-                  const count = item.badge ? (overview?.queues[item.badge] ?? 0) : 0;
-
-                  return (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={item.end}
-                        title={collapsed ? item.label : undefined}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex items-center gap-2.5 border px-2.5 py-2 font-display text-[13px] transition-[transform,box-shadow,background-color] duration-300 ease-[var(--ease-snap)]',
-                            collapsed && 'justify-center px-0',
-                            isActive
-                              ? 'border-line bg-pop text-on-pop shadow-hard-sm'
-                              : 'border-transparent text-body hover:border-edge hover:bg-surface-2',
-                          )
-                        }
-                      >
-                        <item.icon aria-hidden="true" className="size-5 shrink-0" />
-                        {!collapsed && (
-                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        )}
-
-                        {/* Only shown when there is something waiting — a
-                            permanent "0" trains people to stop looking. */}
-                        {count > 0 && (
-                          <span
-                            className={cn(
-                              'shrink-0 border border-line bg-red text-center font-mono text-[10px] tabular-nums text-white',
-                              collapsed
-                                ? 'absolute -mt-6 ml-6 size-4 leading-3'
-                                : 'min-w-5 px-1 leading-4',
-                            )}
-                          >
-                            {collapsed ? '' : count}
-                          </span>
-                        )}
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        {/* Who is signed in, pinned to the bottom — the sidebar's answer to
-            "whose actions is the trail about to record". */}
-        <div className="flex items-center gap-2.5 border-t border-line p-3">
-          <Avatar user={user!} size="sm" />
-          {!collapsed && (
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-display text-[13px]">{user!.name}</span>
-              <span className="block truncate font-mono text-[10px] uppercase text-muted">
-                Admin
-              </span>
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setCollapsed((open) => !open)}
-            aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-            aria-expanded={!collapsed}
+      <AskProvider>
+        <div className="flex h-full overflow-hidden bg-canvas md:rounded-tl-[18px]">
+          <aside
             className={cn(
-              'flex size-7 shrink-0 items-center justify-center border border-line bg-surface transition-transform duration-300 hover:-translate-y-0.5',
-              collapsed && 'absolute -mt-16 ml-1',
+              'hidden shrink-0 border-r border-line md:block',
+              collapsed ? 'w-[60px]' : 'w-66',
             )}
           >
-            <ChevronDoubleLeftIcon
-              aria-hidden="true"
-              className={cn(
-                'size-3.5 transition-transform duration-300',
-                collapsed && 'rotate-180',
-              )}
+            <AdminSidebar
+              {...shared}
+              collapsed={collapsed}
+              onToggle={() => setCollapsed((now) => !now)}
+              onSearch={() => setSearching(true)}
             />
-          </button>
-        </div>
-      </aside>
+          </aside>
 
-      <div className="min-w-0 flex-1">
-        {/* Below md the sidebar is gone, so the sections need somewhere to live.
-            A scrollable strip keeps every destination reachable without the
-            column eating the screen. */}
-        <nav
-          aria-label="Admin sections"
-          className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 md:hidden"
-        >
-          {GROUPS.flatMap((group) => group.items).map((item) => {
-            const count = item.badge ? (overview?.queues[item.badge] ?? 0) : 0;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-full flex shrink-0 items-center gap-2 border px-3 py-1.5 font-mono text-[12px] font-medium uppercase tracking-[0.06em]',
-                    isActive
-                      ? 'border-line bg-pop text-on-pop'
-                      : 'border-transparent text-muted hover:border-edge hover:text-body',
-                  )
-                }
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 md:px-6">
+              <button
+                type="button"
+                onClick={() => setMenu(true)}
+                aria-label="Open the menu"
+                className="-ml-1.5 flex size-10 items-center justify-center rounded-[10px] text-[#b4b4b4] hover:bg-surface-2 md:hidden"
               >
-                {item.label}
-                {count > 0 && (
-                  <span className="min-w-5 border border-line bg-red px-1 text-center text-[10px] tabular-nums text-white">
-                    {count}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
-        </nav>
+                <Bars3Icon aria-hidden="true" className="size-5" />
+              </button>
+              <h1 className="truncate text-[15px] tracking-[-0.02em]">{title}</h1>
+              <span
+                ref={setSlot}
+                className="truncate font-mono text-[12px] uppercase text-muted tabular-nums"
+              />
+            </header>
 
-        {/* Each section is its own chunk. A boundary here, rather than only the
-            one in Layout, keeps the sidebar on screen while a section loads. */}
-        <Suspense fallback={<SectionSkeleton />}>
-          <Outlet />
-        </Suspense>
-      </div>
+            <main
+              id="admin-main"
+              ref={scroller}
+              tabIndex={-1}
+              className="min-h-0 flex-1 overflow-y-auto outline-none"
+            >
+              <div className="mx-auto max-w-[1200px] px-4 py-6 md:px-6">
+                <CountSlot value={slot}>
+                  {/* Each section is its own chunk. A boundary here keeps the
+                      sidebar on screen while a section loads. */}
+                  <Suspense fallback={<SectionSkeleton />}>
+                    <Outlet />
+                  </Suspense>
+                </CountSlot>
+              </div>
+            </main>
+          </div>
+        </div>
+
+        {menu && (
+          <Drawer onClose={() => setMenu(false)}>
+            <AdminSidebar
+              {...shared}
+              drawer
+              onToggle={() => setMenu(false)}
+              onSearch={() => {
+                setMenu(false);
+                setSearching(true);
+              }}
+            />
+          </Drawer>
+        )}
+        {searching && <AdminSearch onClose={() => setSearching(false)} />}
+      </AskProvider>
     </div>
+  );
+}
+
+/** The sidebar on a phone: a modal, so focus stays in it and Escape shuts it. */
+function Drawer({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Admin menu"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => event.target === ref.current && onClose()}
+      className="m-0 h-dvh max-h-none w-[min(18rem,85vw)] animate-[admin-drawer_0.22s_ease-out] border-r border-line bg-canvas p-0"
+    >
+      {children}
+    </dialog>
   );
 }

@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  PageCount,
+  Panel,
+  Section,
+  Tag,
+} from '@/components/admin/ui';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Field';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/States';
 import { usePendingAds, usePullAd, useReviewAd, useRunningAds } from '@/hooks/useAds';
 import { formatMoney, profilePath } from '@/lib/utils';
 import type { AdCampaign } from '@/types';
@@ -22,60 +31,42 @@ import type { AdCampaign } from '@/types';
  */
 export function AdminAds() {
   return (
-    <div className="space-y-12">
-      <section aria-labelledby="queue-heading">
-        <SectionHeading id="queue-heading">Waiting for review</SectionHeading>
-        <ReviewQueue />
-      </section>
-      <section aria-labelledby="running-heading">
-        <SectionHeading id="running-heading">Paid · running and booked</SectionHeading>
-        <RunningList />
-      </section>
+    <div className="space-y-8">
+      <ReviewQueue />
+      <RunningList />
     </div>
   );
 }
 
-function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <h2
-      id={id}
-      className="mb-4 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]"
-    >
-      {children}
-    </h2>
-  );
-}
-
 function ReviewQueue() {
-  const { data: pending, isLoading } = usePendingAds();
-
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        {[0, 1].map((row) => (
-          <Skeleton key={row} className="h-40 w-full" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!pending?.length) {
-    return (
-      <EmptyState
-        title="No ads waiting"
-        description="Campaigns makers submit will appear here before anything is charged."
-      />
-    );
-  }
+  const { data: pending, isLoading, error, refetch } = usePendingAds();
 
   return (
-    <ul className="space-y-4">
-      {pending.map((campaign) => (
-        <li key={campaign.id}>
-          <ReviewCard campaign={campaign} />
-        </li>
-      ))}
-    </ul>
+    <Section
+      title="Waiting for review"
+      count={pending?.length}
+      description="Nothing here has been paid for. Approving an ad is what lets the advertiser pay."
+    >
+      {pending && <PageCount>{pending.length} waiting</PageCount>}
+      {isLoading ? (
+        <Loading rows={2} className="h-48" />
+      ) : !pending ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : pending.length ? (
+        <ul className="space-y-4">
+          {pending.map((campaign) => (
+            <li key={campaign.id}>
+              <ReviewCard campaign={campaign} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty
+          title="No ads waiting"
+          description="Campaigns makers submit will appear here before anything is charged."
+        />
+      )}
+    </Section>
   );
 }
 
@@ -99,57 +90,55 @@ function ReviewCard({ campaign }: { campaign: AdCampaign }) {
   };
 
   return (
-    <article className="rounded-slab border border-line bg-surface shadow-hard">
-      {/* Shown the way a reader will see it, so review is of the actual ad. */}
-      <div className="border-b border-dashed border-line p-4">
-        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-          Sponsored{campaign.item ? ` · ${campaign.item.name}` : ''}
-        </p>
-        <div className="flex flex-wrap items-center gap-4">
-          {(campaign.imageUrl ?? campaign.item?.logoUrl) && (
-            <img
-              src={campaign.imageUrl ?? campaign.item?.logoUrl}
-              alt=""
-              className="size-14 shrink-0 border border-line object-cover"
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 className="font-display text-base leading-tight">{campaign.headline}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">{campaign.body}</p>
-          </div>
-          <span className="shrink-0 border border-line bg-pop px-3.5 py-2 font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-on-pop">
-            {campaign.ctaLabel}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-3">
-        {campaign.advertiser && (
-          <Link
-            to={profilePath(campaign.advertiser.username)}
-            className="flex items-center gap-2 hover:underline underline-offset-2"
-          >
-            <Avatar user={campaign.advertiser} size="sm" />
-            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.06em]">
-              {campaign.advertiser.name}
+    <Panel>
+      <article className="space-y-4 p-4 sm:p-5">
+        {/* Shown the way a reader will see it, so review is of the actual ad. */}
+        <div className="rounded-xl border border-dashed border-[#3a3a3a] p-4">
+          <p className="mb-3 font-mono text-[12px] text-muted">
+            Sponsored{campaign.item ? ` · ${campaign.item.name}` : ''}
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            {(campaign.imageUrl ?? campaign.item?.logoUrl) && (
+              <img
+                src={campaign.imageUrl ?? campaign.item?.logoUrl}
+                alt=""
+                className="size-14 shrink-0 rounded-xl border border-line object-cover"
+              />
+            )}
+            <div className="min-w-0 flex-1 basis-48">
+              <h3 className="text-[16px]">{campaign.headline}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">{campaign.body}</p>
+            </div>
+            <span className="shrink-0 rounded-[10px] bg-surface-2 px-3.5 py-2 text-[13px]">
+              {campaign.ctaLabel}
             </span>
-          </Link>
-        )}
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
-          {campaign.placement} &middot; {campaign.days} days &middot;{' '}
-          <span className="text-body">{formatMoney(campaign.priceMinor, campaign.currency)}</span>
-        </p>
-        {campaign.item && (
-          <Link
-            to={`/item/${campaign.item.slug}`}
-            className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted underline underline-offset-2 hover:text-body"
-          >
-            Links to {campaign.item.slug}
-          </Link>
-        )}
-      </div>
+          </div>
+        </div>
 
-      <div className="p-4">
+        <Meta className="gap-x-4">
+          {campaign.advertiser && (
+            <Link
+              to={profilePath(campaign.advertiser.username)}
+              className="flex items-center gap-2 font-sans text-[13px] text-body underline-offset-4 hover:underline"
+            >
+              <Avatar user={campaign.advertiser} size="xs" />
+              {campaign.advertiser.name}
+            </Link>
+          )}
+          <span>
+            {campaign.placement} · {campaign.days} days ·{' '}
+            <span className="text-body">{formatMoney(campaign.priceMinor, campaign.currency)}</span>
+          </span>
+          {campaign.item && (
+            <Link
+              to={`/item/${campaign.item.slug}`}
+              className="underline underline-offset-4 hover:text-body"
+            >
+              Links to {campaign.item.slug}
+            </Link>
+          )}
+        </Meta>
+
         {rejecting ? (
           <div className="space-y-3">
             <Textarea
@@ -163,6 +152,7 @@ function ReviewCard({ campaign }: { campaign: AdCampaign }) {
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
+                variant="danger"
                 onClick={() => void act(false)}
                 disabled={reason.trim().length < 4}
                 loading={review.isPending}
@@ -185,41 +175,36 @@ function ReviewCard({ campaign }: { campaign: AdCampaign }) {
           </div>
         )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-3 border border-line bg-edge px-3 py-2 font-mono text-[11px] font-medium uppercase text-canvas"
-          >
-            {error}
-          </p>
-        )}
-      </div>
-    </article>
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </article>
+    </Panel>
   );
 }
 
 function RunningList() {
-  const { data: running, isLoading } = useRunningAds();
-
-  if (isLoading) return <Skeleton className="h-28 w-full" />;
-
-  if (!running?.length) {
-    return (
-      <EmptyState
-        title="Nothing running"
-        description="Paid campaigns show here from payment until their last day."
-      />
-    );
-  }
+  const { data: running, isLoading, error, refetch } = useRunningAds();
 
   return (
-    <ul className="space-y-3">
-      {running.map((campaign) => (
-        <li key={campaign.id}>
-          <RunningCard campaign={campaign} />
-        </li>
-      ))}
-    </ul>
+    <Section title="Running and booked" count={running?.length} description="Paid for.">
+      {isLoading ? (
+        <Loading rows={1} className="h-28" />
+      ) : !running ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : running.length ? (
+        <ul className="space-y-3">
+          {running.map((campaign) => (
+            <li key={campaign.id}>
+              <RunningCard campaign={campaign} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty
+          title="Nothing running"
+          description="Paid campaigns show here from payment until their last day."
+        />
+      )}
+    </Section>
   );
 }
 
@@ -249,24 +234,26 @@ function RunningCard({ campaign }: { campaign: AdCampaign }) {
   };
 
   return (
-    <article className="rounded-slab border border-line bg-surface p-4 shadow-hard">
+    <Panel className="space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-base leading-tight">{campaign.headline}</h3>
-            <span className="rounded-full border border-line bg-deep px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-on-deep">
+            <h3 className="text-[15px]">{campaign.headline}</h3>
+            <Tag tone={campaign.phase === 'scheduled' ? 'blue' : 'green'}>
               {campaign.phase === 'scheduled' ? 'Booked' : 'Running'}
-            </span>
+            </Tag>
           </div>
-          <p className="mt-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
-            {campaign.placement} &middot; {dayOf(campaign.startAt)}–{dayOf(campaign.endAt)} &middot;{' '}
-            <span className="text-body">{formatMoney(campaign.priceMinor, campaign.currency)}</span>
-            {campaign.advertiser && <> &middot; {campaign.advertiser.name}</>}
-          </p>
-          <p className="mt-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
-            <span className="tabular-nums text-body">{campaign.impressions}</span> shown &middot;{' '}
-            <span className="tabular-nums text-body">{campaign.clicks}</span> clicks
-          </p>
+          <Meta className="mt-1.5">
+            {campaign.placement} · {dayOf(campaign.startAt)}–{dayOf(campaign.endAt)} ·{' '}
+            {formatMoney(campaign.priceMinor, campaign.currency)}
+            {campaign.advertiser && <> · {campaign.advertiser.name}</>}
+          </Meta>
+          <Meta className="mt-1">
+            <span>
+              <span className="text-body tabular-nums">{campaign.impressions}</span> shown ·{' '}
+              <span className="text-body tabular-nums">{campaign.clicks}</span> clicks
+            </span>
+          </Meta>
         </div>
 
         {!pulling && (
@@ -277,7 +264,7 @@ function RunningCard({ campaign }: { campaign: AdCampaign }) {
       </div>
 
       {pulling && (
-        <div className="mt-4 space-y-3 border-t border-line pt-4">
+        <div className="space-y-3 border-t border-line pt-4">
           <Textarea
             label="Why is it coming down?"
             rows={2}
@@ -289,6 +276,7 @@ function RunningCard({ campaign }: { campaign: AdCampaign }) {
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
+              variant="danger"
               onClick={() => void submit()}
               disabled={reason.trim().length < 4}
               loading={pull.isPending}
@@ -302,14 +290,7 @@ function RunningCard({ campaign }: { campaign: AdCampaign }) {
         </div>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 border border-line bg-edge px-3 py-2 font-mono text-[11px] font-medium uppercase text-canvas"
-        >
-          {error}
-        </p>
-      )}
-    </article>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </Panel>
   );
 }

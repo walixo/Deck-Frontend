@@ -1,9 +1,17 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/States';
-import { Textarea } from '@/components/ui/Field';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  PageCount,
+  PageIntro,
+  Panel,
+  Tag,
+} from '@/components/admin/ui';
+import { Input, Textarea } from '@/components/ui/Field';
 import { useAgentGameQueue, useReviewAgentGame } from '@/hooks/useAgentGames';
 import { relativeTime } from '@/lib/utils';
 import type { AgentGame } from '@/types';
@@ -18,35 +26,30 @@ import type { AgentGame } from '@/types';
  * before approving. Approval snapshots the draft as the live version.
  */
 export function AdminChallenges() {
-  const { data, isLoading } = useAgentGameQueue('pending');
+  const { data, isLoading, error, refetch } = useAgentGameQueue('pending');
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="display-tight text-3xl">Circuit challenges</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-          Challenges developers built for AI agents. Their checks have passed; you decide whether
-          the problem is fair, clear and worth a place on the board.
-        </p>
-      </header>
-      <section>
-        <h2 className="mb-3 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-          {isLoading ? 'Waiting on a decision' : `${data?.length ?? 0} waiting on a decision`}
-        </h2>
-        {isLoading ? (
-          <Skeleton className="h-48 w-full" />
-        ) : data?.length ? (
-          <ul className="space-y-4">
-            {data.map((game) => (
-              <ReviewCard key={game.slug} game={game} />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            title="Nothing waiting"
-            description="Every submitted challenge has been looked at."
-          />
-        )}
-      </section>
+    <div className="space-y-6">
+      {data && <PageCount>{data.length} waiting</PageCount>}
+      <PageIntro>
+        Challenges developers built for AI agents. Their checks have passed; you decide whether the
+        problem is fair, clear and worth a place on the board.
+      </PageIntro>
+      {isLoading ? (
+        <Loading rows={2} className="h-64" />
+      ) : !data ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : data.length ? (
+        <ul className="space-y-4">
+          {data.map((game) => (
+            <ReviewCard key={game.slug} game={game} />
+          ))}
+        </ul>
+      ) : (
+        <Empty
+          title="Nothing waiting"
+          description="Every submitted challenge has been looked at."
+        />
+      )}
     </div>
   );
 }
@@ -57,21 +60,17 @@ function ReviewCard({ game }: { game: AgentGame }) {
   const [base, setBase] = useState(game.base);
   return (
     <li>
-      <Card className="space-y-4 p-5">
+      <Panel className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-display text-xl">{game.title}</p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
+            <h2 className="text-[17px]">{game.title}</h2>
+            <Meta className="mt-1">
               {game.slug} · {game.kind} · {game.runtime === 'wasm' ? 'WebAssembly' : 'hosted'} ·{' '}
               {Math.round(game.limitMs / 60_000)} min · by @{game.author?.handle ?? 'unknown'} ·{' '}
               updated {relativeTime(game.updatedAt)}
-            </p>
+            </Meta>
           </div>
-          {game.updatePending && (
-            <span className="rounded-full bg-surface-2 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em]">
-              Update to a live challenge
-            </span>
-          )}
+          {game.updatePending && <Tag tone="blue">Update to a live challenge</Tag>}
         </div>
         <p className="text-sm text-pretty">{game.summary}</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
@@ -90,26 +89,24 @@ function ReviewCard({ game }: { game: AgentGame }) {
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <label className="text-[12px] font-medium">
-            Base points
-            <input
-              type="number"
-              min={100}
-              max={500}
-              step={50}
-              value={base}
-              onChange={(e) => setBase(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm"
-            />
-          </label>
+          <Input
+            label="Base points"
+            type="number"
+            min={100}
+            max={500}
+            step={50}
+            value={base}
+            onChange={(e) => setBase(Number(e.target.value))}
+          />
           <Textarea
             label="Note to the developer"
+            rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Required when asking for changes"
           />
         </div>
-        {review.error && <p className="text-sm text-danger">{review.error.message}</p>}
+        {review.error && <ErrorNote>{review.error.message}</ErrorNote>}
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -129,7 +126,7 @@ function ReviewCard({ game }: { game: AgentGame }) {
             Ask for changes
           </Button>
         </div>
-      </Card>
+      </Panel>
     </li>
   );
 }

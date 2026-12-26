@@ -1,9 +1,21 @@
 import { useState } from 'react';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  Facts,
+  LoadError,
+  Loading,
+  Meta,
+  PageCount,
+  PageIntro,
+  Panel,
+  Rows,
+  Section,
+  Tag,
+} from '@/components/admin/ui';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/States';
+import { Textarea } from '@/components/ui/Field';
 import { VerifiedMark } from '@/components/ui/VerifiedMark';
 import { useCustomQueue, useReviewDesign } from '@/hooks/useCustom';
 import { cn, formatMoney, relativeTime } from '@/lib/utils';
@@ -19,45 +31,36 @@ import { PLACEMENT_LABELS, type CustomDesign } from '@/types';
  * an upload and it is invisible against any solid background.
  */
 export function AdminCustom() {
-  const { data, isLoading } = useCustomQueue();
+  const { data, isLoading, error, refetch } = useCustomQueue();
 
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="display-tight text-3xl">Custom prints</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted text-pretty">
-          Artwork people have sent in to be printed. Approving one clears it to be ordered — check
-          it is theirs to print, and that it is not something Deck would rather not post.
-        </p>
-      </header>
+    <div className="space-y-8">
+      {data && <PageCount>{data.submitted.length} waiting</PageCount>}
+      <PageIntro>
+        Artwork people have sent in to be printed. Approving one clears it to be ordered — check it
+        is theirs to print, and that it is not something Deck would rather not post.
+      </PageIntro>
 
-      <section>
-        <h2 className="mb-3 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-          {data ? `${data.submitted.length} waiting on a decision` : 'Waiting on a decision'}
-        </h2>
-
-        {isLoading ? (
-          <div className="space-y-3">
-            {[0, 1].map((n) => (
-              <Skeleton key={n} className="h-64 w-full" />
-            ))}
-          </div>
-        ) : data?.submitted.length ? (
-          <ul className="space-y-4">
-            {data.submitted.map((design) => (
-              <ReviewCard key={design.id} design={design} />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState title="Nothing waiting" description="No new artwork has been sent in." />
-        )}
-      </section>
-
-      {data && data.approved.length > 0 && (
-        <Ledger title={`${data.approved.length} approved`} designs={data.approved} />
-      )}
-      {data && data.rejected.length > 0 && (
-        <Ledger title={`${data.rejected.length} turned down`} designs={data.rejected} />
+      {isLoading ? (
+        <Loading rows={2} className="h-64" />
+      ) : !data ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : (
+        <>
+          <Section title="Waiting on a decision" count={data.submitted.length}>
+            {data.submitted.length ? (
+              <ul className="space-y-4">
+                {data.submitted.map((design) => (
+                  <ReviewCard key={design.id} design={design} />
+                ))}
+              </ul>
+            ) : (
+              <Empty title="Nothing waiting" description="No new artwork has been sent in." />
+            )}
+          </Section>
+          {data.approved.length > 0 && <Ledger title="Approved" designs={data.approved} />}
+          {data.rejected.length > 0 && <Ledger title="Turned down" designs={data.rejected} />}
+        </>
       )}
     </div>
   );
@@ -65,28 +68,22 @@ export function AdminCustom() {
 
 function Ledger({ title, designs }: { title: string; designs: CustomDesign[] }) {
   return (
-    <section>
-      <h2 className="mb-3 border-b border-line pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em]">
-        {title}
-      </h2>
-      <ul className="space-y-2">
+    <Section title={title} count={designs.length}>
+      <Rows>
         {designs.map((design) => (
-          <li
-            key={design.id}
-            className="flex flex-wrap items-center gap-3 rounded-slab border border-line bg-surface p-3 shadow-hard-sm"
-          >
+          <li key={design.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3.5 sm:px-4">
             <Artwork url={design.artworkUrl} className="size-10" />
-            <span className="min-w-0 flex-1 truncate font-display text-[13px]">{design.name}</span>
-            <span className="shrink-0 font-mono text-[10px] uppercase text-muted">
+            <span className="min-w-0 flex-1 basis-32 truncate text-[14px]">{design.name}</span>
+            <Meta>
               {design.reference} · {design.product}
-            </span>
-            <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums">
+            </Meta>
+            <span className="font-mono text-[13px] tabular-nums">
               {formatMoney(design.priceMinor, design.currency)}
             </span>
           </li>
         ))}
-      </ul>
-    </section>
+      </Rows>
+    </Section>
   );
 }
 
@@ -101,7 +98,10 @@ function Ledger({ title, designs }: { title: string; designs: CustomDesign[] }) 
 function Artwork({ url, className }: { url: string; className?: string }) {
   return (
     <span
-      className={cn('shrink-0 border border-line bg-white', className)}
+      className={cn(
+        'block shrink-0 overflow-hidden rounded-lg border border-line bg-white',
+        className,
+      )}
       style={{
         backgroundImage:
           'linear-gradient(45deg,#d8d8d8 25%,transparent 25%),linear-gradient(-45deg,#d8d8d8 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#d8d8d8 75%),linear-gradient(-45deg,transparent 75%,#d8d8d8 75%)',
@@ -135,85 +135,75 @@ function ReviewCard({ design }: { design: CustomDesign }) {
 
   return (
     <li>
-      <Card className="p-5">
+      <Panel className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap gap-5">
           <Artwork url={design.artworkUrl} className="size-40" />
 
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-lg">{design.name}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase text-muted">
-              {design.owner && <Avatar user={design.owner} size="sm" />}
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h3 className="text-[17px]">{design.name}</h3>
+              <p className="font-mono text-[17px] tabular-nums">
+                {formatMoney(design.priceMinor, design.currency)}
+              </p>
+            </div>
+            <Meta className="mt-1.5 mb-4">
+              {design.owner && <Avatar user={design.owner} size="xs" />}
               <span>{design.owner?.name}</span>
               {design.owner?.verified && <VerifiedMark name={design.owner.name} />}
-              <span aria-hidden="true">/</span>
               <span>
-                {design.reference} · {relativeTime(design.createdAt)}
+                · {design.reference} · {relativeTime(design.createdAt)}
               </span>
-            </p>
-
-            <dl className="mt-4 grid grid-cols-2 gap-2 font-mono text-[10px] uppercase tracking-[0.06em] sm:grid-cols-4">
-              <Fact label="Product" value={design.product} />
-              <Fact label="Colour" value={design.garment} />
-              <Fact
-                label="Placement"
-                value={PLACEMENT_LABELS[design.placement] ?? design.placement}
-              />
-              <Fact label="Size" value={design.size ?? '—'} />
-              <Fact label="Artwork" value={`${design.analysis.width}×${design.analysis.height}`} />
-              <Fact label="Prints to" value={`${design.analysis.maxInchesAtGoodDpi}"`} />
-              <Fact
-                label="Background"
-                value={design.analysis.transparent ? 'Transparent' : 'Solid'}
-              />
-              <Fact label="Coverage" value={`${Math.round(design.analysis.inkCoverage * 100)}%`} />
-            </dl>
-
-            {design.analysis.warnings.length > 0 && (
-              <ul className="mt-3 space-y-1.5">
-                {design.analysis.warnings.map((warning) => (
-                  <li
-                    key={warning}
-                    className="border border-line bg-warning px-2.5 py-1.5 text-xs leading-relaxed text-ink text-pretty"
-                  >
-                    {warning}
-                  </li>
-                ))}
-              </ul>
-            )}
+            </Meta>
+            <Facts
+              facts={[
+                { label: 'Product', value: design.product },
+                { label: 'Colour', value: design.garment },
+                {
+                  label: 'Placement',
+                  value: PLACEMENT_LABELS[design.placement] ?? design.placement,
+                },
+                { label: 'Size', value: design.size ?? '—' },
+                { label: 'Artwork', value: `${design.analysis.width}×${design.analysis.height}` },
+                { label: 'Prints to', value: `${design.analysis.maxInchesAtGoodDpi}"` },
+                {
+                  label: 'Background',
+                  value: design.analysis.transparent ? 'Transparent' : 'Solid',
+                },
+                { label: 'Coverage', value: `${Math.round(design.analysis.inkCoverage * 100)}%` },
+              ]}
+            />
           </div>
-
-          <p className="shrink-0 self-start border border-line bg-pop px-2.5 py-1 font-display text-sm text-on-pop">
-            {formatMoney(design.priceMinor, design.currency)}
-          </p>
         </div>
 
-        <div className="mt-5 space-y-3 border-t border-line pt-4">
-          <label className="block">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
-              Note to them
-            </span>
-            <input
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={300}
-              placeholder="Clean file, good to print"
-              className="mt-1 h-10 w-full border border-line bg-surface px-3 text-sm placeholder:text-muted/70 focus:border-accent focus:outline-none"
-            />
-          </label>
+        {design.analysis.warnings.length > 0 && (
+          <ul className="space-y-2">
+            {design.analysis.warnings.map((warning) => (
+              <li key={warning} className="flex items-start gap-2.5 text-[13px] leading-relaxed">
+                <Tag tone="orange">Check</Tag>
+                <span className="text-pretty">{warning}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
-          {error && (
-            <p role="alert" className="font-mono text-[11px] font-medium uppercase text-red">
-              {error}
-            </p>
-          )}
-
+        <div className="space-y-3 border-t border-line pt-4">
+          <Textarea
+            label="Note to them"
+            rows={2}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={300}
+            placeholder="Clean file, good to print"
+            hint="Needed either way."
+          />
+          {error && <ErrorNote>{error}</ErrorNote>}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" loading={review.isPending} onClick={() => void decide(true)}>
               Approve for print
             </Button>
             <Button
               size="sm"
-              variant="secondary"
+              variant="danger"
               loading={review.isPending}
               onClick={() => void decide(false)}
             >
@@ -221,16 +211,7 @@ function ReviewCard({ design }: { design: CustomDesign }) {
             </Button>
           </div>
         </div>
-      </Card>
+      </Panel>
     </li>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface-2 px-2.5 py-1.5">
-      <dd className="truncate font-display text-xs">{value}</dd>
-      <dt className="mt-0.5 text-[9px] font-bold text-muted">{label}</dt>
-    </div>
   );
 }

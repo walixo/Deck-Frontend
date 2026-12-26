@@ -1,16 +1,28 @@
 import { Link } from 'react-router-dom';
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  LoadError,
+  Loading,
+  Meta,
+  Note,
+  PageCount,
+  PageIntro,
+  Rows,
+  StatStrip,
+  Tag,
+  type Tone,
+} from '@/components/admin/ui';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { EmptyState, InlineAlert } from '@/components/ui/States';
 import { useOwed, useRunTransfers } from '@/hooks/useSeller';
 import { formatMoney, profilePath } from '@/lib/utils';
 import type { OwedMeta, OwedRow, PayoutAccountStatus } from '@/types';
 
-const ACCOUNT: Record<PayoutAccountStatus, { label: string; tone: string }> = {
-  active: { label: 'Paid automatically', tone: 'bg-deep text-on-deep' },
-  pending: { label: 'Onboarding', tone: 'bg-surface-2 text-body' },
-  none: { label: 'No payout account', tone: 'bg-edge text-canvas' },
+const ACCOUNT: Record<PayoutAccountStatus, { label: string; tone: Tone }> = {
+  active: { label: 'Paid automatically', tone: 'green' },
+  pending: { label: 'Onboarding', tone: 'neutral' },
+  none: { label: 'No payout account', tone: 'orange' },
 };
 
 /**
@@ -25,76 +37,71 @@ const ACCOUNT: Record<PayoutAccountStatus, { label: string; tone: string }> = {
  * hour.
  */
 export function Disbursements() {
-  const { data: owed, isLoading } = useOwed();
+  const { data: owed, isLoading, error, refetch } = useOwed();
   const run = useRunTransfers();
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-xl text-sm leading-relaxed text-muted text-pretty">
-          Everyone Deck currently owes. Cleared balances go to each seller’s payout account
-          automatically, every hour. Sales are held{' '}
-          {owed ? `${owed.meta.holdDays} days` : 'for a while'} first to cover refunds.
-        </p>
-        <Button size="sm" onClick={() => run.mutate()} loading={run.isPending}>
-          Run transfers now
-        </Button>
-      </div>
-
-      {run.isError && (
-        <div className="mb-6">
-          <InlineAlert>{run.error.message}</InlineAlert>
-        </div>
+    <div className="space-y-6">
+      {owed && (
+        <PageCount>
+          {owed.meta.sellers} {owed.meta.sellers === 1 ? 'seller' : 'sellers'} owed
+        </PageCount>
       )}
+      <PageIntro
+        action={
+          <Button onClick={() => run.mutate()} loading={run.isPending}>
+            Run transfers now
+          </Button>
+        }
+      >
+        Everyone Deck currently owes. Cleared balances go to each seller’s payout account
+        automatically, every hour. Sales are held{' '}
+        {owed ? `${owed.meta.holdDays} days` : 'for a while'} first to cover refunds.
+      </PageIntro>
+
+      {run.isError && <ErrorNote>{run.error.message}</ErrorNote>}
       {run.data && (
-        <div className="mb-6">
-          <InlineAlert tone="success">
+        <Note>
+          <span role="status">
             {run.data.sent} sent · {run.data.retried} retried · {run.data.failed} refused ·{' '}
             {run.data.awaitingAccount} waiting on a payout account
-          </InlineAlert>
-        </div>
+          </span>
+        </Note>
       )}
 
       {isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-20 w-full" />
-          ))}
-        </div>
-      ) : !owed?.data.length ? (
-        <EmptyState
-          title="Nobody is owed anything"
-          description="Every seller's balance is settled. New sales and contributions will show up here."
-        />
-      ) : (
+        <Loading rows={4} className="h-20" />
+      ) : !owed ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : owed.data.length ? (
         <>
-          <dl className="mb-6 grid gap-3 sm:grid-cols-2">
-            <div className="border border-line bg-pop px-4 py-4 text-on-pop shadow-hard">
-              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] opacity-80">
-                Owed across {owed.meta.sellers} {owed.meta.sellers === 1 ? 'seller' : 'sellers'}
-              </dt>
-              <dd className="mt-1 font-display text-3xl tabular-nums">
-                {formatMoney(owed.meta.totalOwedMinor, owed.meta.currency)}
-              </dd>
-            </div>
-            <div className="rounded-2xl border border-line bg-surface px-4 py-4 shadow-hard">
-              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-                Cleared — can be sent now
-              </dt>
-              <dd className="mt-1 font-display text-3xl tabular-nums">
-                {formatMoney(owed.meta.totalAvailableMinor, owed.meta.currency)}
-              </dd>
-            </div>
-          </dl>
-
-          <ul className="space-y-3">
+          <StatStrip
+            stats={[
+              {
+                label: 'Owed',
+                value: formatMoney(owed.meta.totalOwedMinor, owed.meta.currency),
+                note: `Across ${owed.meta.sellers} ${owed.meta.sellers === 1 ? 'seller' : 'sellers'}`,
+              },
+              {
+                label: 'Cleared',
+                value: formatMoney(owed.meta.totalAvailableMinor, owed.meta.currency),
+                note: 'Can be sent now',
+              },
+            ]}
+          />
+          <Rows>
             {owed.data.map((row) => (
               <li key={row.sellerId}>
                 <OwedCard row={row} meta={owed.meta} />
               </li>
             ))}
-          </ul>
+          </Rows>
         </>
+      ) : (
+        <Empty
+          title="Nobody is owed anything"
+          description="Every seller's balance is settled. New sales and contributions will show up here."
+        />
       )}
     </div>
   );
@@ -117,55 +124,48 @@ function OwedCard({ row, meta }: { row: OwedRow; meta: OwedMeta }) {
   const heldMinor = row.owedMinor - row.availableMinor;
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-slab border border-line bg-surface p-4 shadow-hard">
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 p-4">
       {row.seller ? (
-        <Avatar user={row.seller} size="md" />
+        <Avatar user={row.seller} size="sm" />
       ) : (
         <span
           aria-hidden="true"
-          className="flex size-10 items-center justify-center border border-line bg-surface-2 font-mono text-xs font-medium"
+          className="flex size-8 items-center justify-center rounded-full bg-surface-2 font-mono text-xs"
         >
           ?
         </span>
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-display text-base">
+          <p className="text-[14px]">
             {row.seller ? (
-              <Link to={profilePath(row.seller.username)} className="hover:underline">
+              <Link
+                to={profilePath(row.seller.username)}
+                className="underline-offset-4 hover:underline"
+              >
                 {row.seller.name}
               </Link>
             ) : (
               'Unknown seller'
             )}
           </p>
-          <span
-            className={`rounded-full border border-line px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] ${account.tone}`}
-          >
-            {account.label}
-          </span>
+          <Tag tone={account.tone}>{account.label}</Tag>
         </div>
-        <p className="mt-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
-          {row.email ?? '—'}
-        </p>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-          Earned {formatMoney(row.earnedMinor, row.currency)} &middot; paid{' '}
+        <Meta className="mt-0.5 break-all">{row.email ?? '—'}</Meta>
+        <Meta className="mt-2">
+          Earned {formatMoney(row.earnedMinor, row.currency)} · paid{' '}
           {formatMoney(row.paidOutMinor, row.currency)}
-          {heldMinor > 0 && <> &middot; held {formatMoney(heldMinor, row.currency)}</>}
-        </p>
-        {reason && (
-          <p className="mt-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em]">
-            {reason}
-          </p>
-        )}
+          {heldMinor > 0 && <> · held {formatMoney(heldMinor, row.currency)}</>}
+        </Meta>
+        {reason && <p className="mt-1 text-[13px] text-[#c4c4c4]">{reason}</p>}
       </div>
 
-      <div className="shrink-0 text-right">
-        <p className="font-display text-xl tabular-nums">
+      <div className="shrink-0 sm:text-right">
+        <p className="font-mono text-[17px] tabular-nums">
           {formatMoney(row.owedMinor, row.currency)}
         </p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
+        <p className="font-mono text-[12px] text-muted tabular-nums">
           {formatMoney(row.availableMinor, row.currency)} cleared
         </p>
       </div>

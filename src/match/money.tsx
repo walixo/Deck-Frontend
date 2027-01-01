@@ -548,8 +548,8 @@ export function GiftBar({
 }
 
 /**
- * How someone pays for time past the free minutes: by the second (₦2, about
- * ₦120 a minute, for only what they use) or by the whole minute (₦100).
+ * How someone pays for time past the free minutes: by the second (₦1, about
+ * ₦60 a minute, for only what they use) or by the whole minute (₦50).
  */
 export function BillingCard({
   billing,

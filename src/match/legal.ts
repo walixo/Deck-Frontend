@@ -13,7 +13,8 @@ import type { LegalDocument } from '@/data/legal';
  * as loud markers and are counted at the top of the page.
  */
 
-const EFFECTIVE = '23 December 2026';
+const PRIVACY_EFFECTIVE = '23 December 2026';
+const TERMS_EFFECTIVE = '1 January 2027';
 
 export const MATCH_PRIVACY: LegalDocument = {
   slug: 'privacy',
@@ -21,7 +22,7 @@ export const MATCH_PRIVACY: LegalDocument = {
   title: 'Privacy policy',
   summary:
     'What Match keeps about you, what it never keeps, who can see what, and how to make us delete it.',
-  effective: EFFECTIVE,
+  effective: PRIVACY_EFFECTIVE,
   sections: [
     {
       title: 'Who we are',
@@ -361,7 +362,7 @@ export const MATCH_TERMS: LegalDocument = {
   title: 'Terms of use',
   summary:
     'The rules for using Match, what you pay for, and what we are and are not responsible for.',
-  effective: EFFECTIVE,
+  effective: TERMS_EFFECTIVE,
   sections: [
     {
       title: 'About these terms',
@@ -504,7 +505,7 @@ export const MATCH_TERMS: LegalDocument = {
           rows: [
             [
               'Extra time',
-              'Every call has a free minute, and either of you can add one more free minute for both. After that, whoever taps Keep talking pays to carry the call on for both of you: by the second at ₦2 (about ₦120 a minute), or by the minute at ₦100 — you choose which in the lobby. Per second, time is bought ten seconds ahead and any unused seconds come back when the call ends; a minute paid for is kept even if the call ends early. If you both tap, each of you pays your own. With Match+ your extra time is free.',
+              'Every call has a free minute, and either of you can add one more free minute for both. After that, whoever taps Keep talking pays to carry the call on for both of you: by the second at ₦1 (about ₦60 a minute), or by the minute at ₦50 — you choose which in the lobby. Per second, time is bought ten seconds ahead and any unused seconds come back when the call ends; a minute paid for is kept even if the call ends early. If you both tap, each of you pays your own. With Match+ your extra time is free.',
             ],
             [
               'Calls with Temi, our AI',
